@@ -20,7 +20,7 @@ Setup, commands, and test details are in [docs/development.md](docs/development.
 
 - Changes go through a pull request (no required approvals, because there is a single maintainer); direct pushes, force pushes, and deleting `main` are blocked.
 - Allowed merge methods: merge commit and squash.
-- Required status checks: the rule is enabled but **no check is registered yet**, so CI is not enforced. The check to register is `CI` (Linux and Windows on Node 24 and 26); macOS is informational and not required, because GitHub's macOS runners are often unavailable. Wait for the CI jobs to pass before merging anyway (Issue #31).
+- Required status checks: the rule is enabled but **no check is registered yet**, so CI is not enforced. The check to register is `CI` (Linux and Windows on Node 24 and 26); macOS is informational and not required, because GitHub's macOS runners are often unavailable. Wait for the CI jobs to pass before merging anyway (Issue #31). (The macOS job is temporarily switched off.)
 - Head branches are deleted automatically after merging.
 - Tags matching `v*` cannot be deleted or moved (needed for releases).
 - Repository admins can bypass the rules for pull requests only, for emergencies.
@@ -45,7 +45,7 @@ For rules aimed at AI agents, see [AGENTS.md](AGENTS.md).
 
 - 変更は PR 経由で行います(メンテナーが 1 人のため、必須の承認数は 0)。直接 push、強制 push、`main` の削除はできません。
 - 許可するマージ方法は、マージコミットと squash です。
-- 必須のステータスチェック: ルールは有効ですが、**チェックがまだ登録されていない**ため、CI は強制されていません。登録するチェックは `CI`(Linux と Windows の Node 24・26)です。macOS は、GitHub の macOS ランナーが確保できないことが多いため、参考情報で、必須にはしません。それでも、CI の全ジョブが通ってからマージしてください(Issue #31)。
+- 必須のステータスチェック: ルールは有効ですが、**チェックがまだ登録されていない**ため、CI は強制されていません。登録するチェックは `CI`(Linux と Windows の Node 24・26)です。macOS は、GitHub の macOS ランナーが確保できないことが多いため、参考情報で、必須にはしません。それでも、CI の全ジョブが通ってからマージしてください(Issue #31)。 (macOS のジョブは、一時的に止めています。)
 - マージ後、ブランチは自動で削除されます。
 - `v*` に一致するタグは、削除も移動もできません(リリースのため)。
 - リポジトリの管理者は、緊急時に限り、PR についてだけルールを回避できます。

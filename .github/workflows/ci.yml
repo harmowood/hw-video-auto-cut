@@ -84,23 +84,27 @@ jobs:
           cache: npm
       - uses: ./.github/actions/verify
 
+  # TEMPORARILY DISABLED (2026-11-30, maintainer's request): the macOS job is commented out so
+  # that no macOS runner is used. To re-enable it, remove the leading `# ` from the lines of this
+  # block (down to the end of the `check-macos` job) and update the documents that mention it
+  # (README.md, CONTRIBUTING.md, docs/development.md, docs/repository-settings.md).
   # macOS is supported, but its hosted runners are often unavailable (the job is cancelled with
   # "not acquired by Runner"), so this job is informational: `CI` does not depend on it and it is
   # not a required check. Look at its result before a release.
-  check-macos:
-    name: macos-latest / Node 24 (not required)
-    needs: changes
-    if: ${{ needs.changes.outputs.code == 'true' }}
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with:
-          node-version: 24
-          cache: npm
-      - uses: ./.github/actions/verify
+  # check-macos:
+  #   name: macos-latest / Node 24 (not required)
+  #   needs: changes
+  #   if: ${{ needs.changes.outputs.code == 'true' }}
+  #   runs-on: macos-latest
+  #   steps:
+  #     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+  #       with:
+  #         persist-credentials: false
+  #     - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+  #       with:
+  #         node-version: 24
+  #         cache: npm
+  #     - uses: ./.github/actions/verify
 
   # One stable check name for the branch ruleset ("Require status checks to pass"), so the rule does
   # not have to change when the OS or Node matrix changes. It fails when the change detection failed

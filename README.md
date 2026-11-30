@@ -50,7 +50,7 @@ The option names are provisional. The first run on a recording should use `--dry
 - Nothing can be run end to end yet (see the status above).
 - The detection is verified only against generated clips and against Auto-Editor's own results; real OBS recordings, long files, 4K, and variable-frame-rate screen captures have not been validated yet (Issue #16). Thresholds depend on the recording and the default values are not decided.
 - A constantly playing background track keeps audio detection "on", and always-moving screen elements (clocks, meters) keep motion detection "on"; regions (and, later, flicker handling) help but are not a guarantee.
-- Windows and Linux are tested on every change; macOS is supported but its CI job is informational because GitHub's macOS runners are often unavailable.
+- Windows and Linux are tested on every change; macOS is supported but its CI job is informational because GitHub's macOS runners are often unavailable. **At the moment the macOS CI job is switched off altogether, so macOS is not tested automatically.**
 
 ### Roadmap and progress
 
@@ -117,7 +117,7 @@ npx --package hw-video-auto-cut hwvac ./recording.mp4 --mode audio --audio-strea
 - 現時点では、最初から最後まで動かすことはできません(上の状態を参照)。
 - 検出は、生成した動画と、Auto-Editor 自身の結果との比較でしか検証していません。実際の OBS の録画、長時間、4K、可変フレームレートの画面録画は、まだ検証していません(Issue #16)。閾値は録画によって変わり、既定値は未決定です。
 - 常時流れている BGM は、音声の検出を「ずっとオン」にし、常に動く画面の要素(時計、メーター)は、動きの検出を「ずっとオン」にします。領域の指定(将来はちらつきの扱いも)で軽減できますが、保証はできません。
-- Windows と Linux は、変更のたびにテストします。macOS は対象ですが、GitHub の macOS ランナーが使えないことが多いため、CI のジョブは参考情報です。
+- Windows と Linux は、変更のたびにテストします。macOS は対象ですが、GitHub の macOS ランナーが使えないことが多いため、CI のジョブは参考情報です。 **現時点では、macOS の CI のジョブは、完全に止めているため、macOS は自動ではテストされません。**
 
 ### ロードマップ・進捗
 
