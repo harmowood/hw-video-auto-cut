@@ -13,8 +13,8 @@ This file records the origin and license of third-party code and dependencies th
 | Source | https://github.com/WyattBlue/auto-editor |
 | Base tag / commit | `31.11.0` / `5a4a5ee992eb45afaebbdc798ef7cfebd180c33f` (2026-11-28) |
 | License of the repository itself | Unlicense (re-check per ported file; `src/vendor/` and some of `src/lib/` use other licenses and are not ported — see `docs/upstream-auto-editor.md`) |
-| Ported scope | Decided in `docs/adr/0001-port-scope-and-data-flow.md` (proposed): margin and smoothing logic, and the motion and audio level algorithms. No code has been ported yet. |
-| Changes | None yet |
+| Ported scope | Ported (logic translated from Nim, file by file): `src/core/margin.ts` ← `mutMargin`, `src/core/smoothing.ts` ← `smoothing` (both `src/lib/editutil.nim`); `src/core/timebase.ts` ← `makeSaneTimebase` (`src/media.nim`); `src/core/units.ts` ← threshold/time parsing and Unorm16 conversion (`src/util/fun.nim`, `src/lib/dnorm16.nim`); `src/core/mask.ts` ← `or` / `and` / threshold decision (`src/edit.nim`). Re-implemented from the algorithm: `src/adapters/ffmpeg-video.ts` ← `src/analyze/motion.nim`, `src/adapters/ffmpeg-audio.ts` ← `src/analyze/audio.nim`. Data: `tests/golden/*.json` are outputs of Auto-Editor 31.11.0 run on generated clips. Scope decided in `docs/adr/0001-port-scope-and-data-flow.md`. |
+| Changes | FFmpeg is driven as a CLI child process instead of linking libav; a bare duration number means seconds (upstream: frames); intervals are half-open frame ranges; otherwise the results are intended to be identical (verified: `docs/comparison-auto-editor.md`). |
 
 ### FFmpeg / ffprobe
 
@@ -40,8 +40,8 @@ None yet. Add entries when dependencies are introduced.
 | 参照元 | https://github.com/WyattBlue/auto-editor |
 | 基準タグ・コミット | `31.11.0` / `5a4a5ee992eb45afaebbdc798ef7cfebd180c33f`(2026-11-28) |
 | リポジトリ本体のライセンス | Unlicense(移植対象ごとに再確認が必要。`src/vendor/` と一部の `src/lib/` は別ライセンスで、移植しない。詳細は `docs/upstream-auto-editor.md`) |
-| 移植範囲 | `docs/adr/0001-port-scope-and-data-flow.md` で決定(提案中): 余白・平滑化のロジック、動き・音声の検出アルゴリズム。現時点で移植したコードはない |
-| 変更点 | まだなし |
+| 移植範囲 | 移植(Nim のロジックをファイル単位で翻訳): `src/core/margin.ts` ← `mutMargin`、`src/core/smoothing.ts` ← `smoothing`(どちらも `src/lib/editutil.nim`)、`src/core/timebase.ts` ← `makeSaneTimebase`(`src/media.nim`)、`src/core/units.ts` ← 閾値・時間の解析と Unorm16 変換(`src/util/fun.nim`、`src/lib/dnorm16.nim`)、`src/core/mask.ts` ← `or` / `and` / 閾値判定(`src/edit.nim`)。アルゴリズムからの再実装: `src/adapters/ffmpeg-video.ts` ← `src/analyze/motion.nim`、`src/adapters/ffmpeg-audio.ts` ← `src/analyze/audio.nim`。データ: `tests/golden/*.json` は、生成した動画に Auto-Editor 31.11.0 を実行した出力。範囲は `docs/adr/0001-port-scope-and-data-flow.md` で決定 |
+| 変更点 | libav へのリンクではなく、FFmpeg を CLI の子プロセスとして動かす。単位なしの時間の数値は秒(upstream ではフレーム)。区間は半開のフレーム範囲。それ以外は、結果が同一になることを意図している(検証済み: `docs/comparison-auto-editor.md`) |
 
 ### FFmpeg / ffprobe
 

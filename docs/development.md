@@ -42,6 +42,7 @@ docs/          investigation records and design decisions (ADR)
 - The CI workflow has an aggregate job named `CI` that depends on every matrix job and fails if any of them failed or was cancelled. It is the single check to require in the branch ruleset (Issue #31), so the rule does not change when the OS or Node matrix changes. Do not add `paths:` filters to the workflow: a required check that never runs blocks the pull request. A job cancelled because GitHub could not provide a runner (for example macOS under heavy load) makes `CI` fail; re-run that job.
 - Markdown files are excluded from Prettier for now; they are bilingual (English first, then Japanese) and are checked by review.
 - Test media is generated at test time with FFmpeg (`tests/helpers/fixtures.ts`); nothing is committed. Fixtures: no audio, silent audio, tone bursts misaligned with motion, two audio tracks, 29.97 fps, variable frame rate, and a 0.2 s clip. Most clips show a moving pattern for frames 0–59 and a static picture for frames 60–119. The integration test also writes them into a path with a space and Japanese characters.
+- Environment variables for tests: `HWVAC_FFMPEG` / `HWVAC_FFPROBE` (FFmpeg used for analysis), `HWVAC_FIXTURE_FFMPEG` (FFmpeg used to generate test media; needs libx264; defaults to `HWVAC_FFMPEG`), and `HWVAC_REFERENCE` (path of an Auto-Editor 31.11.0 binary; enables the exact comparison in `tests/integration/reference.test.ts`, see `docs/comparison-auto-editor.md`).
 - CI runs the same checks on Windows, macOS, and Linux for Node 24 and 26, then installs the packed tarball and runs `hwvac --version`.
 
 ## 日本語
@@ -84,4 +85,5 @@ docs/          調査記録・設計判断(ADR)
 - CI のワークフローには、`CI` という名前の集約ジョブがある。すべてのマトリクスのジョブに依存し、1 つでも失敗またはキャンセルされたら失敗する。ブランチのルールセット(Issue #31)で必須にするのは、このチェック 1 つ。OS や Node のマトリクスを変えても、ルールを直す必要がない。ワークフローに `paths:` フィルターを付けないこと。実行されない必須のチェックは、PR をマージできなくする。GitHub がランナーを用意できずにキャンセルされたジョブ(たとえば混雑した macOS)があると `CI` が失敗するので、そのジョブを再実行する。
 - Markdown は当面 Prettier の対象外。英語を先、日本語を後の併記で、レビューで確認する。
 - 試験素材はテスト時に FFmpeg で生成する(`tests/helpers/fixtures.ts`)。何もコミットしない。素材: 音声なし、無音の音声あり、動きとずらしたトーンの音声、音声 2 トラック、29.97 fps、可変フレームレート、0.2 秒の短い動画。多くは 0〜59 フレームが動くパターン、60〜119 フレームが静止画。結合テストは、空白と日本語を含むパスにも書き出す。
+- テスト用の環境変数: `HWVAC_FFMPEG` / `HWVAC_FFPROBE`(解析に使う FFmpeg)、`HWVAC_FIXTURE_FFMPEG`(試験素材の生成に使う FFmpeg。libx264 が必要。既定は `HWVAC_FFMPEG`)、`HWVAC_REFERENCE`(Auto-Editor 31.11.0 のバイナリのパス。`tests/integration/reference.test.ts` の完全一致の比較を有効にする。`docs/comparison-auto-editor.md` 参照)。
 - CI は Windows・macOS・Linux × Node 24・26 で同じ確認を行い、さらにパックした tarball をインストールして `hwvac --version` を実行する。

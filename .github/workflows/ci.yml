@@ -62,8 +62,11 @@ jobs:
         run: |
           npm pack --silent
           tarball=$(ls hw-video-auto-cut-*.tgz)
-          tar -tzf "$tarball" | grep -q 'package/dist/cli/index.js'
-          if tar -tzf "$tarball" | grep -qE 'package/(tests|src)/'; then
+          # Read the listing into a variable first: `grep -q` exits at the first match, which can
+          # make `tar` fail with a broken pipe under `set -o pipefail`.
+          listing=$(tar -tzf "$tarball")
+          grep -q 'package/dist/cli/index.js' <<< "$listing"
+          if grep -qE 'package/(tests|src)/' <<< "$listing"; then
             echo "Unexpected files in the package" >&2
             exit 1
           fi
