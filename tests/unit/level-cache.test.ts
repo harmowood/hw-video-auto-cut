@@ -1,6 +1,6 @@
 import { mkdir, mkdtemp, readdir, rm, stat, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   cacheKey,
@@ -39,7 +39,10 @@ const request = (overrides: Partial<CacheRequest> = {}): CacheRequest => ({
 
 describe('defaultCacheDirectory', () => {
   it('follows the platform conventions and the override', () => {
-    expect(defaultCacheDirectory({ HWVAC_CACHE_DIR: '/tmp/x' }, 'linux', '/h')).toBe('/tmp/x');
+    // The override is made absolute for the platform the tests run on ('/tmp/x' becomes 'D:\tmp\x' on Windows).
+    expect(defaultCacheDirectory({ HWVAC_CACHE_DIR: '/tmp/x' }, 'linux', '/h')).toBe(
+      resolve('/tmp/x'),
+    );
     expect(defaultCacheDirectory({}, 'linux', '/h')).toBe(join('/h', '.cache', 'hwvac'));
     expect(defaultCacheDirectory({ XDG_CACHE_HOME: '/x' }, 'linux', '/h')).toBe(
       join('/x', 'hwvac'),
