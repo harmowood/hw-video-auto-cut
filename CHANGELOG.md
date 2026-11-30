@@ -14,6 +14,10 @@ Follows the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format and 
 - Auto-Editor investigation record (`docs/upstream-auto-editor.md`)
 - Port scope and data-flow design (`docs/adr/0001-port-scope-and-data-flow.md`)
 - FFmpeg / ffprobe discovery and acquisition design (`docs/adr/0002-ffmpeg-acquisition.md`)
+- Rectangular region selection for motion analysis, identical to Auto-Editor's (`src/core/region.ts`)
+- Provenance headers on ported files, kept in step with `THIRD_PARTY_NOTICES.md` by a test
+- Dependency license check (allowed-license list and notices) as a unit test
+- Short audio fades at cut points, as an FFmpeg filter graph builder (`src/adapters/ffmpeg-audio-filter.ts`)
 - Core logic ported from Auto-Editor (thresholds, `or`/`and` masks, margin, smoothing, intervals, timebase, units) and motion/audio level analysis through FFmpeg; verified against Auto-Editor 31.11.0 built from source (`docs/comparison-auto-editor.md`)
 - Golden data from Auto-Editor (`tests/golden/`) and an opt-in exact comparison test
 
@@ -33,6 +37,10 @@ Follows the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format and 
 - Auto-Editor 調査記録(`docs/upstream-auto-editor.md`)
 - 移植範囲とデータの流れの設計(`docs/adr/0001-port-scope-and-data-flow.md`)
 - FFmpeg / ffprobe の検出と自動取得の設計(`docs/adr/0002-ffmpeg-acquisition.md`)
+- 動き検出の矩形の領域指定。Auto-Editor と同一(`src/core/region.ts`)
+- 移植したファイルの由来の表記と、`THIRD_PARTY_NOTICES.md` との整合を保つテスト
+- 依存パッケージのライセンス検査(許可リストと notices の整合)の単体テスト
+- カット点の短い音のフェード。FFmpeg のフィルターグラフの組み立て(`src/adapters/ffmpeg-audio-filter.ts`)
 - Auto-Editor から移植したコアのロジック(閾値、`or`/`and` のマスク、余白、平滑化、区間、タイムベース、単位)と、FFmpeg を通した動き・音声のレベル解析。ソースからビルドした Auto-Editor 31.11.0 で検証(`docs/comparison-auto-editor.md`)
 - Auto-Editor のゴールデンデータ(`tests/golden/`)と、任意参加の完全一致の比較テスト
 
