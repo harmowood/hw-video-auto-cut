@@ -1,3 +1,6 @@
+// Derived from Auto-Editor 31.11.0 (commit 5a4a5ee992eb45afaebbdc798ef7cfebd180c33f), src/edit.nim (`or`, `and`, threshold decision).
+// Upstream license: Unlicense (public domain). See THIRD_PARTY_NOTICES.md.
+// Changes: Plain functions over boolean arrays; semantics unchanged.
 /** A mask says, for each timebase frame, whether the frame is kept (`true`) or cut (`false`). */
 export type Mask = boolean[];
 

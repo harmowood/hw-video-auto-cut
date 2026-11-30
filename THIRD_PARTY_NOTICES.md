@@ -27,7 +27,7 @@ This file records the origin and license of third-party code and dependencies th
 
 ### npm dependencies
 
-None yet. Add entries when dependencies are introduced.
+None yet (no runtime dependencies). Add an entry here when a runtime dependency is introduced: the unit test `tests/unit/licenses.test.ts` fails if a runtime dependency is not listed in this file, or if any dependency has a license that is not on the allowed list (see `docs/development.md`).
 
 ## 日本語
 
@@ -54,4 +54,4 @@ None yet. Add entries when dependencies are introduced.
 
 ### npm 依存パッケージ
 
-未導入。導入時に追記する。
+未導入(実行時の依存はない)。実行時の依存を追加するときは、ここに追記する。実行時の依存がこのファイルに載っていない場合、または許可リストにないライセンスの依存がある場合は、単体テスト `tests/unit/licenses.test.ts` が失敗する(`docs/development.md` 参照)。
