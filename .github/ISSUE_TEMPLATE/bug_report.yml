@@ -1,0 +1,62 @@
+name: Bug report / 不具合の報告
+description: Report something that does not work as documented / 想定どおり動かない点を報告する
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not post vulnerabilities here; use the Security tab (private reporting). / 脆弱性はここに書かず、Security タブの非公開報告を使ってください。
+        Do not attach real recordings or confidential information. / 実際の録画や機密情報は添付しないでください。
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened? / 何が起きましたか
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect? / 期待した動作
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce (command and options) / 再現手順(コマンドとオプション)
+      render: shell
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: hwvac version / hwvac のバージョン
+      placeholder: "hwvac --version"
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: OS
+      options: [Windows, macOS, Linux]
+    validations:
+      required: true
+  - type: input
+    id: node
+    attributes:
+      label: Node.js version / Node.js のバージョン
+      placeholder: "node -v"
+  - type: input
+    id: ffmpeg
+    attributes:
+      label: FFmpeg version / FFmpeg のバージョン
+      placeholder: "ffmpeg -version (first line)"
+  - type: textarea
+    id: media
+    attributes:
+      label: Input details (container, codecs, resolution, frame rate, audio tracks) / 入力の情報
+      description: "e.g. the output of `ffprobe` with personal information removed / 個人情報を除いた ffprobe の出力など"
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs / ログ
+      render: text

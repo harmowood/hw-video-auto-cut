@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security vulnerability / 脆弱性の報告
+    url: https://github.com/harmowood/hw-video-auto-cut/security/advisories/new
+    about: Report privately; do not open a public issue. / 公開 Issue ではなく、非公開で報告してください。

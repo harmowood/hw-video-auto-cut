@@ -1,0 +1,30 @@
+name: Feature request / 機能の要望
+description: Suggest an improvement or a new feature / 改善や新機能を提案する
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem do you want to solve? / 解決したい課題
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior / 提案する動作
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered / 検討した代替案
+  - type: dropdown
+    id: usecase
+    attributes:
+      label: Main use case / 主な利用場面
+      options:
+        - Silent production recording / 無音の制作記録
+        - Production video with narration / 声入りの制作動画
+        - Game streaming / ゲーム実況
+        - Conversation / 会話中心
+        - Other / その他
