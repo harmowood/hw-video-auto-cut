@@ -1,3 +1,6 @@
+// Derived from Auto-Editor 31.11.0 (commit 5a4a5ee992eb45afaebbdc798ef7cfebd180c33f), src/lib/editutil.nim (`smoothing`).
+// Upstream license: Unlicense (public domain). See THIRD_PARTY_NOTICES.md.
+// Changes: The result is returned as a new array instead of mutating the input.
 import type { Mask } from './mask.js';
 
 function sameMask(a: Mask, b: Mask): boolean {

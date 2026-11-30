@@ -1,3 +1,6 @@
+// Derived from Auto-Editor 31.11.0 (commit 5a4a5ee992eb45afaebbdc798ef7cfebd180c33f), src/util/fun.nim (`parseThres`, `parseTimeSimple`, `toTb`) and src/lib/dnorm16.nim (`toUnorm16`).
+// Upstream license: Unlicense (public domain). See THIRD_PARTY_NOTICES.md.
+// Changes: A bare duration number means seconds (upstream: frames); see ADR 0001.
 /**
  * Units and rounding, following Auto-Editor 31.11.0 (src/util/fun.nim, src/lib/dnorm16.nim)
  * with the one documented difference in ADR 0001: a bare duration number means seconds.

@@ -1,3 +1,6 @@
+// Derived from Auto-Editor 31.11.0 (commit 5a4a5ee992eb45afaebbdc798ef7cfebd180c33f), src/analyze/audio.nim (`loudness`).
+// Upstream license: Unlicense (public domain). See THIRD_PARTY_NOTICES.md.
+// Changes: Re-implemented: FFmpeg decodes to PCM through a pipe instead of libav, and the chunk peaks are computed in TypeScript.
 import { spawn } from 'node:child_process';
 import { toUnorm16 } from '../core/units.js';
 
