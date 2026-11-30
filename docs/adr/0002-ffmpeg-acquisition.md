@@ -4,7 +4,7 @@
 
 ## English
 
-- Status: **Proposed** (for review; Issue #9)
+- Status: **Accepted** (2026-11-30, maintainer; Issue #9). The proposals were accepted as written: minimum FFmpeg 6.1, system `tar` for extraction, BtbN for Windows/Linux and martin-riedl.de for macOS.
 - Decided by the maintainer: **GPL builds are acceptable**, because H.264 output (libx264) is required.
 - Items marked **[Decision needed]** or **[Unverified]** must be settled before implementation.
 - Research date: 2026-11-30. Facts below come from the distributors' pages and files fetched on that date; **no downloaded binary was executed** (running third-party binaries was not permitted in the research session). Everything that needs execution is listed in §8.
@@ -81,7 +81,7 @@ Binaries downloaded by a program (not a browser) do not get the quarantine attri
 
 ## 日本語
 
-- 状態: **提案**(レビュー用。Issue #9)
+- 状態: **承認済み**(2026-11-30、メンテナー。Issue #9)。提案は記載どおり承認された: 最小の FFmpeg は 6.1、展開はシステムの `tar`、取得元は Windows と Linux が BtbN、macOS が martin-riedl.de。
 - メンテナーの決定: H.264 出力(libx264)が必須のため、**GPL ビルドで問題ない**。
 - **[要決定]** と **[未検証]** の項目は、実装前に決める。
 - 調査日: 2026-11-30。以下の事実は、その日に取得した配布元のページとファイルによる。**ダウンロードしたバイナリは実行していない**(調査したセッションでは、第三者のバイナリの実行が許可されなかった)。実行が必要な項目は §8 にまとめた。

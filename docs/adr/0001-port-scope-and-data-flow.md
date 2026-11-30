@@ -4,9 +4,9 @@
 
 ## English
 
-- Status: **Proposed** (for review; Issue #3)
+- Status: **Accepted** (2026-11-30, maintainer; Issue #3). The two **[Decision needed]** items below were accepted as proposed.
 - Base: Auto-Editor `31.11.0` / `5a4a5ee992eb45afaebbdc798ef7cfebd180c33f` (see `docs/upstream-auto-editor.md`)
-- Items marked **[Decision needed]** are choices the maintainer should confirm.
+- Items marked **[Decision needed]** were the choices to confirm; both were accepted as proposed.
 
 ### 1. Context
 
@@ -130,9 +130,9 @@ A throwaway script on FFmpeg 6.1.1 and Node 22 with a generated clip (2 s moving
 
 ## 日本語
 
-- 状態: **提案**(レビュー用。Issue #3)
+- 状態: **承認済み**(2026-11-30、メンテナー。Issue #3)。下の 2 つの **[要決定]** は、提案どおり承認された。
 - 基準: Auto-Editor `31.11.0` / `5a4a5ee992eb45afaebbdc798ef7cfebd180c33f`(`docs/upstream-auto-editor.md` 参照)
-- **[要決定]** は、メンテナーに確認してほしい選択です。
+- **[要決定]** は確認が必要だった選択で、どちらも提案どおり承認された。
 
 ### 1. 背景
 
