@@ -37,6 +37,7 @@ docs/          investigation records and design decisions (ADR)
 
 ### Notes
 
+- TypeScript 7 (native compiler) is used for type checking and building, installed as the alias `typescript7` (`npm:typescript@^7`) and run through `node ./node_modules/typescript7/bin/tsc`. The regular `typescript` dependency stays on 6.x because typescript-eslint needs the JavaScript compiler API, which TypeScript 7 does not provide yet (its peer range is `<6.1.0`). When typescript-eslint supports TypeScript 7, remove the alias and move `typescript` to 7.
 - The package is `"private": true` so that it cannot be published by accident. Remove it only as part of the release work (Issue #14).
 - Markdown files are excluded from Prettier for now; they are bilingual (English first, then Japanese) and are checked by review.
 - Test media is generated at test time with FFmpeg (`tests/helpers/fixtures.ts`); nothing is committed. Fixtures: no audio, silent audio, tone bursts misaligned with motion, two audio tracks, 29.97 fps, variable frame rate, and a 0.2 s clip. Most clips show a moving pattern for frames 0–59 and a static picture for frames 60–119. The integration test also writes them into a path with a space and Japanese characters.
@@ -77,6 +78,7 @@ docs/          調査記録・設計判断(ADR)
 
 ### 備考
 
+- 型検査とビルドには TypeScript 7(ネイティブのコンパイラ)を使う。別名 `typescript7`(`npm:typescript@^7`)として導入し、`node ./node_modules/typescript7/bin/tsc` で実行する。通常の `typescript` の依存は 6.x のままにしている。typescript-eslint が、TypeScript 7 にまだない JavaScript のコンパイラ API を必要とするため(peer の範囲は `<6.1.0`)。typescript-eslint が TypeScript 7 に対応したら、別名を外し、`typescript` を 7 にする。
 - 誤って公開しないよう、パッケージは `"private": true` にしている。外すのはリリース作業(Issue #14)の一部として行う。
 - Markdown は当面 Prettier の対象外。英語を先、日本語を後の併記で、レビューで確認する。
 - 試験素材はテスト時に FFmpeg で生成する(`tests/helpers/fixtures.ts`)。何もコミットしない。素材: 音声なし、無音の音声あり、動きとずらしたトーンの音声、音声 2 トラック、29.97 fps、可変フレームレート、0.2 秒の短い動画。多くは 0〜59 フレームが動くパターン、60〜119 フレームが静止画。結合テストは、空白と日本語を含むパスにも書き出す。
