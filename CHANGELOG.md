@@ -18,6 +18,8 @@ Follows the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format and 
 - Provenance headers on ported files, kept in step with `THIRD_PARTY_NOTICES.md` by a test
 - Dependency license check (allowed-license list and notices) as a unit test
 - Short audio fades at cut points, as an FFmpeg filter graph builder (`src/adapters/ffmpeg-audio-filter.ts`)
+- CI: macOS is informational (Node 24 only) and `CI` is the single check to require; documentation-only changes skip the test jobs through a change-detection job, and `main` runs are never cancelled
+- README: requirements, planned usage, known limitations; remote and offline environment guide
 - Core logic ported from Auto-Editor (thresholds, `or`/`and` masks, margin, smoothing, intervals, timebase, units) and motion/audio level analysis through FFmpeg; verified against Auto-Editor 31.11.0 built from source (`docs/comparison-auto-editor.md`)
 - Golden data from Auto-Editor (`tests/golden/`) and an opt-in exact comparison test
 
@@ -41,6 +43,8 @@ Follows the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format and 
 - 移植したファイルの由来の表記と、`THIRD_PARTY_NOTICES.md` との整合を保つテスト
 - 依存パッケージのライセンス検査(許可リストと notices の整合)の単体テスト
 - カット点の短い音のフェード。FFmpeg のフィルターグラフの組み立て(`src/adapters/ffmpeg-audio-filter.ts`)
+- CI: macOS は参考情報(Node 24 のみ)で、必須にするのは `CI` の 1 つ。文書だけの変更は、変更の判定のジョブにより、テストのジョブをスキップする。`main` の実行は、キャンセルしない
+- README: 必要なもの、使い方(予定)、既知の制約。リモート・オフライン環境の手順
 - Auto-Editor から移植したコアのロジック(閾値、`or`/`and` のマスク、余白、平滑化、区間、タイムベース、単位)と、FFmpeg を通した動き・音声のレベル解析。ソースからビルドした Auto-Editor 31.11.0 で検証(`docs/comparison-auto-editor.md`)
 - Auto-Editor のゴールデンデータ(`tests/golden/`)と、任意参加の完全一致の比較テスト
 
