@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: ${{ matrix.os }} / Node ${{ matrix.node }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        node: [22, 24, 26]
+    steps:
+      # Actions are pinned to full commit SHAs (checkout v7.0.1, setup-node v7.1.0).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm run format:check
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run test:unit
+      - run: npm run build
+      # Integration tests need external tools (FFmpeg); they are added with the
+      # test-media work (Issue #11) and will install FFmpeg per OS here.
+      - name: Verify the packed package
+        shell: bash
+        run: |
+          npm pack --silent
+          tarball=$(ls hw-video-auto-cut-*.tgz)
+          tar -tzf "$tarball" | grep -q 'package/dist/cli/index.js'
+          if tar -tzf "$tarball" | grep -qE 'package/(tests|src)/'; then
+            echo "Unexpected files in the package" >&2
+            exit 1
+          fi
+          mkdir "$RUNNER_TEMP/pack-test"
+          cd "$RUNNER_TEMP/pack-test"
+          npm init -y >/dev/null
+          npm install "$GITHUB_WORKSPACE/$tarball" >/dev/null
+          npx --no-install hwvac --version
