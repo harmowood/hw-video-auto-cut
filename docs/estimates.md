@@ -1,4 +1,4 @@
-# Implementation effort estimates / 実装量の見積もり
+# Effort estimates and AI-usage labels / 実装量の見積もりと AI 利用のラベル
 
 [English](#english) | [日本語](#日本語)
 
@@ -67,6 +67,18 @@ Issues that are finished (#3, #10, #12) are not listed.
 | #53 local transcription | XL | over 1M | split: study S, model download L, detection L |
 | #54 watch folder and queue | M | 200–400k | |
 
+### AI-usage labels
+
+Feature Issues also carry one of three labels that say whether the **product** needs an AI model (machine learning or generative AI) at run time. This is separate from whether a coding agent is used to develop the feature.
+
+| Label | Meaning | Issues |
+| --- | --- | --- |
+| `ai:必須` (required) | the feature does not exist without an AI model | #18 (external AI services), #53 (local speech recognition) |
+| `ai:任意` (optional) | can be built without AI, but an AI model is named as one possible means | #37 (flicker: recognizing the mouse pointer), #46 (audio: voice activity detection) |
+| `ai:不要` (not needed) | built with ordinary signal, image, and file processing | #5, #6, #7, #8, #9, #17, #41, #42, #43, #44, #45, #47, #48, #49, #50, #51, #52, #54 |
+
+Infrastructure and process Issues (CI, release, documents, checks) are not labelled. The two kinds of required AI differ: #18 would send data to an external service (privacy and cost must be settled first; the first version is local-only), while #53 runs a model locally (model download, license, and language support must be settled). The project stays local-only by default (see the specification).
+
 ## 日本語
 
 未了の Issue には、ラベル `tokens:XS` 〜 `tokens:XL` と、本文の「実装量の見積もり」の節が付いている。このファイルは、その意味の説明と、一覧。見積もりは 2026-11-30 に行った。
@@ -131,3 +143,15 @@ AI のコーディングエージェントが、その Issue を一度に仕上�
 | #52 ライセンスの CI 検査 | S | 80〜150k | |
 | #53 ローカル文字起こし | XL | 1M 超 | 分割: 調査 S、モデルの取得 L、検出 L |
 | #54 フォルダの監視とキュー | M | 200〜400k | |
+
+### AI 利用のラベル
+
+機能の Issue には、**製品が**実行時に AI のモデル(機械学習・生成 AI)を必要とするかを示す、次の 3 つのラベルのどれかも付けている。これは、機能の開発にコーディングエージェントを使うかどうかとは別。
+
+| ラベル | 意味 | Issue |
+| --- | --- | --- |
+| `ai:必須` | AI のモデルがないと、その機能が成立しない | #18(外部の AI サービス)、#53(ローカルの音声認識) |
+| `ai:任意` | AI なしで作れるが、手段の 1 つとして AI のモデルが挙がっている | #37(ちらつき: マウスカーソルの認識)、#46(音声: 声の区間の検出) |
+| `ai:不要` | 通常の信号処理・画像処理・ファイル処理で作れる | #5、#6、#7、#8、#9、#17、#41、#42、#43、#44、#45、#47、#48、#49、#50、#51、#52、#54 |
+
+基盤・運用の Issue(CI、リリース、文書、検査)には付けていない。「必須」の 2 つは性質が違う。#18 は、外部のサービスへデータを送る可能性がある(プライバシーと費用を先に整理する必要がある。初期版はローカルのみ)。#53 は、モデルをローカルで実行する(モデルの取得、ライセンス、対応言語を先に決める必要がある)。このプロジェクトは、既定でローカルのみ(仕様書)の方針を守る。
