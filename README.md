@@ -13,7 +13,7 @@ This project aims to be a cross-platform CLI that detects low-motion and silent 
 - Platforms: Windows and macOS (officially supported); Linux (development and CI)
 - External dependency: FFmpeg / ffprobe (planned to be installed automatically when a supported build is missing)
 - Based on the source of [Auto-Editor](https://github.com/WyattBlue/auto-editor): the needed parts are ported to TypeScript and extended. Users are not required to install the Auto-Editor CLI.
-- Videos are processed locally and never uploaded.
+- Videos are processed locally and never uploaded. The tool is meant to work entirely on your machine, apart from the external tools it needs (FFmpeg / ffprobe). **Features that require an AI model are out of scope** (decision of 2026-11-30).
 
 ### Caution
 
@@ -47,7 +47,7 @@ OBS などで録画した長時間動画から、変化の少ない区間や無�
 - 対応 OS: Windows / macOS(正式)、Linux(開発・CI)
 - 外部依存: FFmpeg / ffprobe(対応版がなければ自動導入する方針)
 - [Auto-Editor](https://github.com/WyattBlue/auto-editor) のソースを基に、必要部分を TypeScript へ移植・拡張する方針。利用者に Auto-Editor CLI の導入は求めません。
-- 動画はローカルで処理し、クラウドへ送信しません。
+- 動画はローカルで処理し、クラウドへ送信しません。必要な外部ツール(FFmpeg / ffprobe)を除き、すべて手元のマシンで完結させる方針で、**AI のモデルを必要とする機能は、対象外**です(2026-11-30 の決定)。
 
 ### 注意
 

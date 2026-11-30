@@ -48,7 +48,7 @@ Issues that are finished (#3, #10, #12) are not listed.
 | #15 OSS preparation | XS | up to 30k | |
 | #16 real-recording validation | M | 200–400k | needs recordings and machines |
 | #17 region exclusion | S | 80–150k | |
-| #18 external AI integration | S | 60–120k | study only |
+| ~~#18 external AI integration~~ | — | — | closed as not planned (2026-11-30): features that require an AI model are out of scope |
 | #30 typescript-eslint and TypeScript 7 | XS | up to 30k | waiting on typescript-eslint |
 | #31 branch protection | XS | up to 30k | |
 | #37 flicker handling | L | 400–800k | experiments with recordings |
@@ -64,7 +64,7 @@ Issues that are finished (#3, #10, #12) are not listed.
 | #50 profiles and config file | M | 200–300k | contents depend on #16 |
 | #51 standalone executable | L | 400–800k | signing is extra |
 | #52 license check in CI | S | 80–150k | |
-| #53 local transcription | XL | over 1M | split: study S, model download L, detection L |
+| ~~#53 local transcription~~ | — | — | closed as not planned (2026-11-30): features that require an AI model are out of scope |
 | #54 watch folder and queue | M | 200–400k | |
 
 ### AI-usage labels
@@ -73,11 +73,11 @@ Feature Issues also carry one of three labels that say whether the **product** n
 
 | Label | Meaning | Issues |
 | --- | --- | --- |
-| `ai:必須` (required) | the feature does not exist without an AI model | #18 (external AI services), #53 (local speech recognition) |
-| `ai:任意` (optional) | can be built without AI, but an AI model is named as one possible means | #37 (flicker: recognizing the mouse pointer), #46 (audio: voice activity detection) |
+| `ai:必須` (required) | the feature does not exist without an AI model. **Out of scope** (decision of 2026-11-30): the tool stays local, so such Issues are closed as not planned | #18 (external AI services), #53 (local speech recognition) — both closed |
+| `ai:任意` (optional) | can be built without AI, but an AI model is named as one possible means. Because AI-model options are out of scope, only the non-AI approach is considered | #37 (flicker: recognizing the mouse pointer), #46 (audio: voice activity detection) |
 | `ai:不要` (not needed) | built with ordinary signal, image, and file processing | #5, #6, #7, #8, #9, #17, #41, #42, #43, #44, #45, #47, #48, #49, #50, #51, #52, #54 |
 
-Infrastructure and process Issues (CI, release, documents, checks) are not labelled. The two kinds of required AI differ: #18 would send data to an external service (privacy and cost must be settled first; the first version is local-only), while #53 runs a model locally (model download, license, and language support must be settled). The project stays local-only by default (see the specification).
+Infrastructure and process Issues (CI, release, documents, checks) are not labelled. The project stays local-only (see the specification and `AGENTS.md`); Issues that need an AI model are therefore closed as not planned, and the label is kept only to find them.
 
 ## 日本語
 
@@ -125,7 +125,7 @@ AI のコーディングエージェントが、その Issue を一度に仕上�
 | #15 OSS 公開準備 | XS | 30k 以下 | |
 | #16 実録画の検証 | M | 200〜400k | 録画と実機が必要 |
 | #17 領域の除外 | S | 80〜150k | |
-| #18 外部 AI 連携 | S | 60〜120k | 検討のみ |
+| ~~#18 外部 AI 連携~~ | — | — | 2026-11-30 に、実施しないとしてクローズ: AI のモデルを必要とする機能は対象外 |
 | #30 typescript-eslint と TypeScript 7 | XS | 30k 以下 | typescript-eslint の対応待ち |
 | #31 ブランチ保護 | XS | 30k 以下 | |
 | #37 ちらつきの扱い | L | 400〜800k | 録画での実験が必要 |
@@ -141,7 +141,7 @@ AI のコーディングエージェントが、その Issue を一度に仕上�
 | #50 プロファイルと設定ファイル | M | 200〜300k | 中身は #16 に依存 |
 | #51 単体実行ファイル | L | 400〜800k | 署名は別 |
 | #52 ライセンスの CI 検査 | S | 80〜150k | |
-| #53 ローカル文字起こし | XL | 1M 超 | 分割: 調査 S、モデルの取得 L、検出 L |
+| ~~#53 ローカル文字起こし~~ | — | — | 2026-11-30 に、実施しないとしてクローズ: AI のモデルを必要とする機能は対象外 |
 | #54 フォルダの監視とキュー | M | 200〜400k | |
 
 ### AI 利用のラベル
@@ -150,8 +150,8 @@ AI のコーディングエージェントが、その Issue を一度に仕上�
 
 | ラベル | 意味 | Issue |
 | --- | --- | --- |
-| `ai:必須` | AI のモデルがないと、その機能が成立しない | #18(外部の AI サービス)、#53(ローカルの音声認識) |
-| `ai:任意` | AI なしで作れるが、手段の 1 つとして AI のモデルが挙がっている | #37(ちらつき: マウスカーソルの認識)、#46(音声: 声の区間の検出) |
+| `ai:必須` | AI のモデルがないと、その機能が成立しない。**対象外**(2026-11-30 の決定): このツールはローカルで完結させるため、該当する Issue は、実施しないとしてクローズする | #18(外部の AI サービス)、#53(ローカルの音声認識)— どちらもクローズ済み |
+| `ai:任意` | AI なしで作れるが、手段の 1 つとして AI のモデルが挙がっている。AI のモデルを使う案は対象外なので、AI を使わない案だけを検討する | #37(ちらつき: マウスカーソルの認識)、#46(音声: 声の区間の検出) |
 | `ai:不要` | 通常の信号処理・画像処理・ファイル処理で作れる | #5、#6、#7、#8、#9、#17、#41、#42、#43、#44、#45、#47、#48、#49、#50、#51、#52、#54 |
 
-基盤・運用の Issue(CI、リリース、文書、検査)には付けていない。「必須」の 2 つは性質が違う。#18 は、外部のサービスへデータを送る可能性がある(プライバシーと費用を先に整理する必要がある。初期版はローカルのみ)。#53 は、モデルをローカルで実行する(モデルの取得、ライセンス、対応言語を先に決める必要がある)。このプロジェクトは、既定でローカルのみ(仕様書)の方針を守る。
+基盤・運用の Issue(CI、リリース、文書、検査)には付けていない。このプロジェクトはローカルで完結させる方針(仕様書と `AGENTS.md`)のため、AI のモデルが必要な Issue は、実施しないとしてクローズする。ラベルは、それらを見つけるためだけに残す。
