@@ -5,6 +5,11 @@ const execFileAsync = promisify(execFile);
 
 /** Path of the FFmpeg binary; override with HWVAC_FFMPEG. */
 export const FFMPEG = process.env['HWVAC_FFMPEG'] ?? 'ffmpeg';
+/**
+ * FFmpeg used only to generate test media (it needs libx264). Defaults to FFMPEG; set
+ * HWVAC_FIXTURE_FFMPEG when the analysis FFmpeg is a build without libx264.
+ */
+export const FIXTURE_FFMPEG = process.env['HWVAC_FIXTURE_FFMPEG'] ?? FFMPEG;
 /** Path of the ffprobe binary; override with HWVAC_FFPROBE. */
 export const FFPROBE = process.env['HWVAC_FFPROBE'] ?? 'ffprobe';
 

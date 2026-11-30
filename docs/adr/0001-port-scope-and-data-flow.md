@@ -104,13 +104,13 @@ Order (same as upstream `conductor.nim`): per-method **threshold → mask**, the
 - **Duration** (margin, mincut, minclip): `<number>s`, `<number>ms`, and `<number>f` (frames). **[Decision needed]** A bare number means **seconds** in this project; in upstream a bare number means frames. This is a deliberate difference for usability and is stated in the CLI help. The comparison harness in Issue #4 always passes explicit units, so the difference does not affect comparisons. Alternative: require a unit (reject bare numbers).
 - Seconds → frames: `round(seconds × tb)` (round half away from zero).
 - Margin accepts `start,end`; negative values shrink. Margin is computed from the original run boundaries, exactly like upstream's `mutMargin`.
-- Combining masks of different lengths: upstream truncates to the shorter one when OR-ing. **[Decision needed]** The first implementation copies upstream (truncate) so the Issue #4 comparison is exact; whether to pad the shorter one with `false` instead (keeping the tail) is revisited after the comparison.
+- Combining masks of different lengths follows upstream's `(or ...)` / `(and ...)` expressions: `or` is as long as the longest mask and pads the shorter ones with `false` (the tail is kept); `and` is as long as the shortest. **Correction (2026-11-30):** an earlier version of this ADR said upstream truncates to the shorter mask when OR-ing. That was wrong: truncation is the behavior of the separate `orWithThreshold` path (several audio tracks inside one method), not of the `or` expression, which was checked in `src/edit.nim` and by the reference run. The implementation (`orMasks`) matches the reference.
 
 ### 7. Decision 6 — Comparison basis with the existing implementation
 
-- Reference: Auto-Editor `31.11.0`. Its `levels` subcommand prints the per-frame levels (audio, motion) and the edited timeline can be exported, so both levels and final intervals can be compared. The reference binary must come from the pinned tag (verified with `--version`); how to obtain it (official release asset, PyPI wheel, or a source build) is decided and approved before use. **It has not been run yet.**
+- Reference: Auto-Editor `31.11.0`. Its `levels` subcommand prints the per-frame levels (audio, motion) and the edited timeline can be exported, so both levels and final intervals can be compared. The reference binary was **built from source** at the pinned commit (Nim 2.2.14 and FFmpeg n9.1, both built from their GitHub tags; `--version` prints `31.11.0`). The procedure and results are in `docs/comparison-auto-editor.md`.
 - Test media (generated with FFmpeg only; recipes will be scripted in Issue #11): (a) video without audio (moving part + static part); (b) video with silent audio; (c) video with audio (tone bursts) and moving/static parts misaligned; (d) multi-audio-track; (e) variable frame rate; (f) 29.97 fps; (g) very short clip; (h) all-keep / all-cut cases.
-- Acceptance for Issue #4: levels equal, or differences explained and bounded; final kept intervals identical, or boundary differences of at most 1 frame with a recorded cause. Anything larger is investigated before moving on.
+- Acceptance for Issue #4: levels equal, or differences explained and bounded; final kept intervals identical, or boundary differences of at most 1 frame with a recorded cause. Anything larger is investigated before moving on. **Result:** levels are exactly equal and the 7 recorded cases give identical kept intervals (see `docs/comparison-auto-editor.md`).
 
 ### 8. Feasibility check (prototype, not committed)
 
@@ -119,14 +119,14 @@ A throwaway script on FFmpeg 6.1.1 and Node 22 with a generated clip (2 s moving
 - The raw gray stream came to exactly 120 frames × 400×225 bytes, matching `nb_frames`.
 - `showinfo` printed 120 per-frame lines with `pts_time` and `s:400x225`, in the same order as the frames.
 - A 20-line Node loop computing the differing-pixel ratio gave 120 levels; with threshold 0.02 the kept run was frames 1–60 (the moving part), as expected.
-- **Risk found**: gray conversion differs by route. `scale,format=gray` and `setparams=colorspace=unknown,scale,format=gray` gave identical bytes, but `extractplanes=y,scale` gave different bytes (likely a range conversion). Which route equals upstream's output is **not yet known**; Issue #4 must decide by comparing against the reference. This was not compared with Auto-Editor.
+- **Risk found**: gray conversion differs by route. `scale,format=gray` and `setparams=colorspace=unknown,scale,format=gray` gave identical bytes, but `extractplanes=y,scale` gave different bytes (likely a range conversion). **Resolved in Issue #4:** `scale=400:-1,format=gray,gblur=sigma=9` reproduces Auto-Editor's levels exactly (with FFmpeg n9.1); `extractplanes` does not and is rejected.
 - `showinfo`'s `pts_time` has about 7 significant digits; this is enough to round to a frame index at common frame rates for normal recording lengths, but must be rechecked for very long, high-frame-rate input (Issue #16).
 
 ### 9. Open items
 
-- Choose the video gray route by comparison (Issue #4).
+- ~~Choose the video gray route by comparison (Issue #4).~~ Done: `scale,format=gray`.
 - Segment export strategy for hundreds or thousands of intervals (a filter script file vs. segment-wise encode and concat) is left to Issue #7.
-- Confirm the **[Decision needed]** items above: bare-number duration unit, and mask-length policy.
+- The two **[Decision needed]** items were accepted; the mask-length one became moot after the correction in §6.
 
 ## 日本語
 
@@ -230,13 +230,13 @@ ffmpeg -v error -nostats -i <input> -map 0:a:<n> -f s16le -acodec pcm_s16le pipe
 - **時間**(余白、mincut、minclip): `<数値>s`、`<数値>ms`、`<数値>f`(フレーム)。**[要決定]** 単位なしの数値は、本プロジェクトでは**秒**とする。upstream では単位なしの数値はフレーム数。使いやすさのための意図的な違いで、CLI ヘルプに明記する。Issue #4 の比較用ハーネスは常に単位を明示するので、比較には影響しない。代替案: 単位を必須にし、単位なしの数値は拒否する。
 - 秒 → フレーム: `round(seconds × tb)`(0.5 は 0 から遠い側)。
 - 余白は `開始,終了` の形式で、負の値は縮める。余白は、upstream の `mutMargin` と同じく、変更前の区間境界から計算する。
-- 長さの違うマスクの合成: upstream は OR のとき短い方に切り詰める。**[要決定]** 初版は Issue #4 の比較を厳密にするため、upstream と同じ(切り詰め)にする。短い方を `false` で埋めて末尾を残す方式にするかは、比較後に見直す。
+- 長さの違うマスクの合成は、upstream の `(or ...)` / `(and ...)` の式に従う: `or` は最も長いマスクの長さにし、短いものを `false` で埋める(末尾が残る)。`and` は最も短いマスクの長さにする。**訂正(2026-11-30):** この ADR の以前の版は、「upstream は OR のとき短い方に切り詰める」と書いていたが、誤りだった。切り詰めは、別の経路 `orWithThreshold`(1 つの検出方法の中で複数の音声トラックを合成するとき)の挙動で、`or` の式ではない。`src/edit.nim` と基準の実行で確認した。実装(`orMasks`)は基準と一致する。
 
 ### 7. 決定 6 — 既存実装との比較の基準
 
-- 基準: Auto-Editor `31.11.0`。`levels` サブコマンドがフレームごとのレベル(音声、動き)を出力し、編集後のタイムラインも書き出せるので、レベルと最終区間の両方を比較できる。基準のバイナリは固定タグのもの(`--version` で確認)を使う。入手方法(公式リリース、PyPI の wheel、ソースビルドのいずれか)は、使用前に決めて承認を得る。**まだ実行していない。**
+- 基準: Auto-Editor `31.11.0`。`levels` サブコマンドがフレームごとのレベル(音声、動き)を出力し、編集後のタイムラインも書き出せるので、レベルと最終区間の両方を比較できる。基準のバイナリは、固定したコミットから**ソースビルド**した(Nim 2.2.14 と FFmpeg n9.1 を、どちらも GitHub のタグからビルド。`--version` は `31.11.0`)。手順と結果は `docs/comparison-auto-editor.md` にある。
 - 試験素材(FFmpeg だけで生成する。生成手順は Issue #11 でスクリプト化): (a) 音声なしの映像(動く部分 + 静止部分)、(b) 無音の音声付き映像、(c) 音声(トーンのバースト)付きで、動く/静止の区間と音声の区間をずらしたもの、(d) 複数音声トラック、(e) 可変フレームレート、(f) 29.97 fps、(g) 極端に短い動画、(h) 全保持・全除外のケース。
-- Issue #4 の合格条件: レベルが一致する、または差異の原因が説明でき範囲が限定されている。最終的な保持区間が同一、または境界の差が 1 フレーム以内で原因が記録されている。それ以上の差は、先へ進む前に調査する。
+- Issue #4 の合格条件: レベルが一致する、または差異の原因が説明でき範囲が限定されている。最終的な保持区間が同一、または境界の差が 1 フレーム以内で原因が記録されている。それ以上の差は、先へ進む前に調査する。**結果:** レベルは完全に一致し、記録した 7 ケースの保持区間も同一(`docs/comparison-auto-editor.md` 参照)。
 
 ### 8. 実現性の確認(試作。コミットしない)
 
@@ -245,11 +245,11 @@ FFmpeg 6.1.1 と Node 22 上で、生成した動画(動くテストパターン
 - 生の gray ストリームは、ちょうど 120 フレーム × 400×225 バイトで、`nb_frames` と一致した。
 - `showinfo` が、フレームと同じ順序で、`pts_time` と `s:400x225` を含む 120 行を出力した。
 - 20 行ほどの Node のループで、異なる画素の割合を計算し、120 個のレベルを得た。閾値 0.02 で、保持区間は 1〜60 フレーム(動く部分)になり、期待どおりだった。
-- **見つかったリスク**: gray への変換が経路によって異なる。`scale,format=gray` と `setparams=colorspace=unknown,scale,format=gray` はバイト列が一致したが、`extractplanes=y,scale` は異なった(レンジ変換のためと推測)。どの経路が upstream の出力と一致するかは**まだ分かっていない**。Issue #4 で基準との比較により決める。Auto-Editor との比較はしていない。
+- **見つかったリスク**: gray への変換が経路によって異なる。`scale,format=gray` と `setparams=colorspace=unknown,scale,format=gray` はバイト列が一致したが、`extractplanes=y,scale` は異なった(レンジ変換のためと推測)。**Issue #4 で解決:** `scale=400:-1,format=gray,gblur=sigma=9` が、Auto-Editor のレベルを(FFmpeg n9.1 で)完全に再現する。`extractplanes` は再現せず、採用しない。
 - `showinfo` の `pts_time` は有効数字が約 7 桁。一般的なフレームレートと通常の録画長なら、フレーム番号に丸めるには十分だが、非常に長く高フレームレートの入力では再確認が必要(Issue #16)。
 
 ### 9. 未決事項
 
-- 映像の gray 変換の経路を、比較で決める(Issue #4)。
+- ~~映像の gray 変換の経路を、比較で決める(Issue #4)。~~ 完了: `scale,format=gray`。
 - 数百〜数千の区間を書き出す方式(フィルタースクリプトファイル、または区間ごとのエンコード + 連結)は Issue #7 に委ねる。
-- 上記の **[要決定]**(単位なしの時間の扱い、マスクの長さの扱い)を確認する。
+- 上記の 2 つの **[要決定]** は承認された。マスクの長さの件は、§6 の訂正により、問題でなくなった。

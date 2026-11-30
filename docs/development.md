@@ -41,6 +41,7 @@ docs/          investigation records and design decisions (ADR)
 - The package is `"private": true` so that it cannot be published by accident. Remove it only as part of the release work (Issue #14).
 - Markdown files are excluded from Prettier for now; they are bilingual (English first, then Japanese) and are checked by review.
 - Test media is generated at test time with FFmpeg (`tests/helpers/fixtures.ts`); nothing is committed. Fixtures: no audio, silent audio, tone bursts misaligned with motion, two audio tracks, 29.97 fps, variable frame rate, and a 0.2 s clip. Most clips show a moving pattern for frames 0–59 and a static picture for frames 60–119. The integration test also writes them into a path with a space and Japanese characters.
+- Environment variables for tests: `HWVAC_FFMPEG` / `HWVAC_FFPROBE` (FFmpeg used for analysis), `HWVAC_FIXTURE_FFMPEG` (FFmpeg used to generate test media; needs libx264; defaults to `HWVAC_FFMPEG`), and `HWVAC_REFERENCE` (path of an Auto-Editor 31.11.0 binary; enables the exact comparison in `tests/integration/reference.test.ts`, see `docs/comparison-auto-editor.md`).
 - CI runs the same checks on Windows, macOS, and Linux for Node 22, 24, and 26, then installs the packed tarball and runs `hwvac --version`.
 
 ## 日本語
@@ -82,4 +83,5 @@ docs/          調査記録・設計判断(ADR)
 - 誤って公開しないよう、パッケージは `"private": true` にしている。外すのはリリース作業(Issue #14)の一部として行う。
 - Markdown は当面 Prettier の対象外。英語を先、日本語を後の併記で、レビューで確認する。
 - 試験素材はテスト時に FFmpeg で生成する(`tests/helpers/fixtures.ts`)。何もコミットしない。素材: 音声なし、無音の音声あり、動きとずらしたトーンの音声、音声 2 トラック、29.97 fps、可変フレームレート、0.2 秒の短い動画。多くは 0〜59 フレームが動くパターン、60〜119 フレームが静止画。結合テストは、空白と日本語を含むパスにも書き出す。
+- テスト用の環境変数: `HWVAC_FFMPEG` / `HWVAC_FFPROBE`(解析に使う FFmpeg)、`HWVAC_FIXTURE_FFMPEG`(試験素材の生成に使う FFmpeg。libx264 が必要。既定は `HWVAC_FFMPEG`)、`HWVAC_REFERENCE`(Auto-Editor 31.11.0 のバイナリのパス。`tests/integration/reference.test.ts` の完全一致の比較を有効にする。`docs/comparison-auto-editor.md` 参照)。
 - CI は Windows・macOS・Linux × Node 22・24・26 で同じ確認を行い、さらにパックした tarball をインストールして `hwvac --version` を実行する。

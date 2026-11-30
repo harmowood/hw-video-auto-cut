@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { FFMPEG, run } from './exec.js';
+import { FIXTURE_FFMPEG, run } from './exec.js';
 
 /**
  * Deterministic, rights-free test media generated with FFmpeg's lavfi sources.
@@ -179,7 +179,7 @@ export async function generateFixtures(directory: string): Promise<Fixture[]> {
   const fixtures: Fixture[] = [];
   for (const recipe of RECIPES) {
     const file = join(directory, recipe.name);
-    await run(FFMPEG, ['-v', 'error', '-y', ...recipe.args, file]);
+    await run(FIXTURE_FFMPEG, ['-v', 'error', '-y', ...recipe.args, file]);
     fixtures.push({
       file,
       description: recipe.description,
