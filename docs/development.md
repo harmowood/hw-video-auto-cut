@@ -8,7 +8,7 @@ The project is pre-development: only the tooling and a stub CLI exist.
 
 ### Requirements
 
-- Node.js 22, 24, or 26 (the non-EOL LTS lines as of 2026-11-30; Node 20 reached end of life on 2026-04-30). `engines` is `>=22`; `.nvmrc` pins 22.
+- Node.js 24 or later (24 and 26 are tested in CI). Node 22 is not supported (decision of 2026-11-30; it reaches end of life on 2027-04-30), and Node 20 reached end of life on 2026-04-30. `engines` is `>=24`; `.nvmrc` pins 24; `@types/node` follows the oldest supported version (24).
 - npm (bundled with Node.js)
 - FFmpeg / ffprobe (with libx264) on `PATH` for the integration tests; set `HWVAC_FFMPEG` / `HWVAC_FFPROBE` to use other paths. Unit tests do not need them.
 
@@ -42,7 +42,7 @@ docs/          investigation records and design decisions (ADR)
 - Markdown files are excluded from Prettier for now; they are bilingual (English first, then Japanese) and are checked by review.
 - Test media is generated at test time with FFmpeg (`tests/helpers/fixtures.ts`); nothing is committed. Fixtures: no audio, silent audio, tone bursts misaligned with motion, two audio tracks, 29.97 fps, variable frame rate, and a 0.2 s clip. Most clips show a moving pattern for frames 0–59 and a static picture for frames 60–119. The integration test also writes them into a path with a space and Japanese characters.
 - Environment variables for tests: `HWVAC_FFMPEG` / `HWVAC_FFPROBE` (FFmpeg used for analysis), `HWVAC_FIXTURE_FFMPEG` (FFmpeg used to generate test media; needs libx264; defaults to `HWVAC_FFMPEG`), and `HWVAC_REFERENCE` (path of an Auto-Editor 31.11.0 binary; enables the exact comparison in `tests/integration/reference.test.ts`, see `docs/comparison-auto-editor.md`).
-- CI runs the same checks on Windows, macOS, and Linux for Node 22, 24, and 26, then installs the packed tarball and runs `hwvac --version`.
+- CI runs the same checks on Windows, macOS, and Linux for Node 24 and 26, then installs the packed tarball and runs `hwvac --version`.
 
 ## 日本語
 
@@ -50,7 +50,7 @@ docs/          investigation records and design decisions (ADR)
 
 ### 必要なもの
 
-- Node.js 22、24、26(2026-11-30 時点で EOL でない LTS。Node 20 は 2026-04-30 に EOL)。`engines` は `>=22`、`.nvmrc` は 22。
+- Node.js 24 以上(CI では 24 と 26 を確認する)。Node 22 は対象外(2026-11-30 の決定。2027-04-30 に EOL)。Node 20 は 2026-04-30 に EOL。`engines` は `>=24`、`.nvmrc` は 24。`@types/node` は、サポートする最小の版(24)に合わせる。
 - npm(Node.js に同梱)
 - 結合テストには、`PATH` 上の FFmpeg / ffprobe(libx264 つき)が必要。別のパスを使う場合は `HWVAC_FFMPEG` / `HWVAC_FFPROBE` を設定する。単体テストには不要。
 
@@ -84,4 +84,4 @@ docs/          調査記録・設計判断(ADR)
 - Markdown は当面 Prettier の対象外。英語を先、日本語を後の併記で、レビューで確認する。
 - 試験素材はテスト時に FFmpeg で生成する(`tests/helpers/fixtures.ts`)。何もコミットしない。素材: 音声なし、無音の音声あり、動きとずらしたトーンの音声、音声 2 トラック、29.97 fps、可変フレームレート、0.2 秒の短い動画。多くは 0〜59 フレームが動くパターン、60〜119 フレームが静止画。結合テストは、空白と日本語を含むパスにも書き出す。
 - テスト用の環境変数: `HWVAC_FFMPEG` / `HWVAC_FFPROBE`(解析に使う FFmpeg)、`HWVAC_FIXTURE_FFMPEG`(試験素材の生成に使う FFmpeg。libx264 が必要。既定は `HWVAC_FFMPEG`)、`HWVAC_REFERENCE`(Auto-Editor 31.11.0 のバイナリのパス。`tests/integration/reference.test.ts` の完全一致の比較を有効にする。`docs/comparison-auto-editor.md` 参照)。
-- CI は Windows・macOS・Linux × Node 22・24・26 で同じ確認を行い、さらにパックした tarball をインストールして `hwvac --version` を実行する。
+- CI は Windows・macOS・Linux × Node 24・26 で同じ確認を行い、さらにパックした tarball をインストールして `hwvac --version` を実行する。
