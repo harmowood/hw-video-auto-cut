@@ -35,6 +35,23 @@ tests/integration/  integration tests (external tools)
 docs/          investigation records and design decisions (ADR)
 ```
 
+### Remote and offline environments
+
+For a Linux remote environment (an AI coding agent's sandbox, a CI-like container):
+
+1. Install Node.js 24 or later (the repository has `.nvmrc`) and, for integration tests, FFmpeg and ffprobe with libx264 (for example `apt-get install ffmpeg`).
+2. `npm ci`, then `npm run check` (format check, lint, type check, unit tests) and, with FFmpeg available, `npm run test:integration`.
+
+Constraints without network access:
+
+- `npm ci` needs the npm registry or a warm cache (`npm ci --offline`); nothing else in the unit tests uses the network.
+- Unit tests need neither the network nor FFmpeg. Integration tests need only a local FFmpeg and ffprobe.
+- Test videos are generated locally with FFmpeg's built-in sources (`tests/helpers/fixtures.ts`), so no media is downloaded and no real recording is ever needed.
+- The exact comparison with Auto-Editor (`HWVAC_REFERENCE`, see `docs/comparison-auto-editor.md`) needs a locally built reference binary and FFmpeg n9.1; it is optional and not part of CI.
+- Downloading FFmpeg automatically (Issue #9) will need the network; until then it must be installed beforehand.
+
+A Dev Container definition is not provided yet; the steps above are what one would run (Node 24 image plus FFmpeg).
+
 ### Notes
 
 - TypeScript 7 (native compiler) is used for type checking and building, installed as the alias `typescript7` (`npm:typescript@^7`) and run through `node ./node_modules/typescript7/bin/tsc`. The regular `typescript` dependency stays on 6.x because typescript-eslint needs the JavaScript compiler API, which TypeScript 7 does not provide yet (its peer range is `<6.1.0`). When typescript-eslint supports TypeScript 7, remove the alias and move `typescript` to 7.
@@ -78,6 +95,23 @@ tests/unit/    単体テスト
 tests/integration/  結合テスト(外部ツール)
 docs/          調査記録・設計判断(ADR)
 ```
+
+### リモート環境・オフライン環境
+
+Linux のリモート環境(AI コーディングエージェントのサンドボックス、CI に近いコンテナ)の場合:
+
+1. Node.js 24 以上(リポジトリに `.nvmrc` がある)と、結合テスト用の FFmpeg・ffprobe(libx264 つき。たとえば `apt-get install ffmpeg`)を導入する。
+2. `npm ci` のあと、`npm run check`(フォーマット確認、lint、型検査、単体テスト)を実行する。FFmpeg があれば、`npm run test:integration` も実行する。
+
+ネットワークがない場合の制約:
+
+- `npm ci` は、npm レジストリか、温まったキャッシュ(`npm ci --offline`)が必要。単体テストのほかの部分は、ネットワークを使わない。
+- 単体テストは、ネットワークも FFmpeg も不要。結合テストは、手元の FFmpeg と ffprobe だけが必要。
+- 試験用の動画は、FFmpeg の組み込みの入力源でローカルに生成する(`tests/helpers/fixtures.ts`)。動画をダウンロードする必要も、実際の録画も不要。
+- Auto-Editor との完全一致の比較(`HWVAC_REFERENCE`。`docs/comparison-auto-editor.md` 参照)は、手元でビルドした基準のバイナリと FFmpeg n9.1 が必要。任意で、CI には含めない。
+- FFmpeg の自動ダウンロード(Issue #9)は、ネットワークが必要になる。それまでは、事前に導入しておく。
+
+Dev Container の定義は、まだ用意していない。上の手順が、そのまま Dev Container で実行する内容になる(Node 24 のイメージ + FFmpeg)。
 
 ### 備考
 

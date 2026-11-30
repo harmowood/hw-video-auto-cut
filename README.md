@@ -4,7 +4,7 @@
 
 ## English
 
-> **Status: pre-development (planning stage). Nothing is implemented yet.** Everything below describes the intended design, not working software.
+> **Status: pre-release. There is no usable command yet.** The building blocks of the analysis exist (motion and audio levels, thresholds, margins, smoothing, rectangular regions) and match Auto-Editor 31.11.0 on generated test clips, but the CLI, the export, and the report are not implemented. Everything under "Planned usage" describes the intended design, not working software.
 
 This project aims to be a cross-platform CLI that detects low-motion and silent segments in long recordings (for example, OBS captures), removes the unneeded parts, and produces a cut video plus timing information (a JSON report) for review.
 
@@ -19,9 +19,42 @@ This project aims to be a cross-platform CLI that detects low-motion and silent 
 
 "Little motion" or "silence" does not mean "unneeded". Important still scenes or quiet speech may be removed by mistake. Reviewing the result with `--dry-run` first is recommended (planned).
 
+### Requirements
+
+- Node.js 24 or later (`engines` is `>=24`).
+- FFmpeg and ffprobe, version 6.1 or later, on your `PATH` (or given by explicit path). Automatic download of a pinned build when none is found is planned (see [ADR 0002](docs/adr/0002-ffmpeg-acquisition.md)); it is not implemented yet.
+
+### Planned usage (not available yet)
+
+```text
+npx --package hw-video-auto-cut hwvac "D:\obs\video\recording.mkv" --mode motion
+npx --package hw-video-auto-cut hwvac "D:\obs\video" --mode auto --output-dir "D:\obs\edited"
+npx --package hw-video-auto-cut hwvac ./recordings --recursive --mode combined --report json
+npx --package hw-video-auto-cut hwvac ./recording.mp4 --mode audio --audio-stream 0 --dry-run
+```
+
+The option names are provisional. The first run on a recording should use `--dry-run`, which analyzes and prints the planned segments without writing a video.
+
+### Silent and narrated recordings (planned behavior)
+
+| Input | What decides which parts are kept |
+| --- | --- |
+| No audio track, or all-silent audio (for example Live2D production recordings) | `motion`: frames that differ enough from the previous frame |
+| Narrated production video | `combined`: motion **or** audio above the threshold |
+| Game stream | `combined`, tuned per game |
+| Conversation | `audio`: sound above the threshold |
+| Not sure | `auto`: looks at the audio track and chooses `motion` or `combined`, and says which |
+
+### Known limitations
+
+- Nothing can be run end to end yet (see the status above).
+- The detection is verified only against generated clips and against Auto-Editor's own results; real OBS recordings, long files, 4K, and variable-frame-rate screen captures have not been validated yet (Issue #16). Thresholds depend on the recording and the default values are not decided.
+- A constantly playing background track keeps audio detection "on", and always-moving screen elements (clocks, meters) keep motion detection "on"; regions (and, later, flicker handling) help but are not a guarantee.
+- Windows and Linux are tested on every change; macOS is supported but its CI job is informational because GitHub's macOS runners are often unavailable.
+
 ### Roadmap and progress
 
-Work items are tracked in [Issues](https://github.com/harmowood/hw-video-auto-cut/issues).
+Work items are tracked in [Issues](https://github.com/harmowood/hw-video-auto-cut/issues). Setup and commands for contributors are in [docs/development.md](docs/development.md).
 
 ### Documents
 
@@ -38,7 +71,7 @@ Work items are tracked in [Issues](https://github.com/harmowood/hw-video-auto-cu
 
 ## 日本語
 
-> **状態: 開発前(企画段階)。まだ実装されていません。** 以下は目指す設計であり、現時点で動作するものではありません。
+> **状態: リリース前。まだ使えるコマンドはありません。** 解析の部品(動き・音声のレベル、閾値、余白、平滑化、矩形の領域)はあり、生成した試験用の動画では Auto-Editor 31.11.0 と一致しますが、CLI、書き出し、レポートは未実装です。「使い方(予定)」以下は、目指す設計であり、動作するものではありません。
 
 OBS などで録画した長時間動画から、変化の少ない区間や無音区間を検出して不要な部分を省き、カット済み動画と確認用の時間情報(JSON レポート)を生成する、クロスプラットフォームの CLI を目指すプロジェクトです。
 
@@ -53,9 +86,42 @@ OBS などで録画した長時間動画から、変化の少ない区間や無�
 
 「動きが少ない・無音」は「不要」と同義ではありません。重要な静止場面や小声を誤って削る可能性があります。初回はプレビュー(`--dry-run`)での確認を推奨する予定です。
 
+### 必要なもの
+
+- Node.js 24 以上(`engines` は `>=24`)。
+- FFmpeg と ffprobe(6.1 以上)が `PATH` 上にあること(または明示パスの指定)。見つからないときに、固定した版を自動でダウンロードする機能は予定です([ADR 0002](docs/adr/0002-ffmpeg-acquisition.md))。まだ実装されていません。
+
+### 使い方(予定。まだ使えません)
+
+```text
+npx --package hw-video-auto-cut hwvac "D:\obs\video\recording.mkv" --mode motion
+npx --package hw-video-auto-cut hwvac "D:\obs\video" --mode auto --output-dir "D:\obs\edited"
+npx --package hw-video-auto-cut hwvac ./recordings --recursive --mode combined --report json
+npx --package hw-video-auto-cut hwvac ./recording.mp4 --mode audio --audio-stream 0 --dry-run
+```
+
+オプション名は仮です。録画に初めて使うときは、`--dry-run` を使います。動画を書き出さずに、解析して、予定の区間を表示します。
+
+### 無音・声入りの録画での違い(予定の動作)
+
+| 入力 | 残す部分の判断 |
+| --- | --- |
+| 音声なし、または全編無音(たとえば Live2D の制作記録) | `motion`: 直前のフレームから十分に変わったフレーム |
+| 声入りの制作動画 | `combined`: 動き**または**音声が閾値以上 |
+| ゲーム実況 | `combined`。ゲームごとに調整 |
+| 会話 | `audio`: 閾値以上の音 |
+| 迷うとき | `auto`: 音声トラックを見て、`motion` か `combined` を選び、どちらにしたかを表示 |
+
+### 既知の制約
+
+- 現時点では、最初から最後まで動かすことはできません(上の状態を参照)。
+- 検出は、生成した動画と、Auto-Editor 自身の結果との比較でしか検証していません。実際の OBS の録画、長時間、4K、可変フレームレートの画面録画は、まだ検証していません(Issue #16)。閾値は録画によって変わり、既定値は未決定です。
+- 常時流れている BGM は、音声の検出を「ずっとオン」にし、常に動く画面の要素(時計、メーター)は、動きの検出を「ずっとオン」にします。領域の指定(将来はちらつきの扱いも)で軽減できますが、保証はできません。
+- Windows と Linux は、変更のたびにテストします。macOS は対象ですが、GitHub の macOS ランナーが使えないことが多いため、CI のジョブは参考情報です。
+
 ### ロードマップ・進捗
 
-作業項目は [Issues](https://github.com/harmowood/hw-video-auto-cut/issues) で管理しています。
+作業項目は [Issues](https://github.com/harmowood/hw-video-auto-cut/issues) で管理しています。開発者向けのセットアップとコマンドは [docs/development.md](docs/development.md) にあります。
 
 ### ドキュメント
 
