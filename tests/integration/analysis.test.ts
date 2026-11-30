@@ -9,6 +9,7 @@ import { maskToIntervals } from '../../src/core/intervals.js';
 import { applyMargin } from '../../src/core/margin.js';
 import { levelsToMask } from '../../src/core/mask.js';
 import { smooth } from '../../src/core/smoothing.js';
+import { chromaShift, regionToCrop } from '../../src/core/region.js';
 import { makeSaneTimebase, rationalToFloat } from '../../src/core/timebase.js';
 import { durationToFrames, parseDuration, parseThreshold } from '../../src/core/units.js';
 import { FFMPEG, FFPROBE } from '../helpers/exec.js';
@@ -125,6 +126,32 @@ describe('analysis of generated media', () => {
     // About 4 s of video at the (rounded) average frame rate.
     expect(levels.length).toBeGreaterThan(Math.floor(3.9 * fps));
     expect(levels.length).toBeLessThan(Math.ceil(4.1 * fps));
+  });
+
+  it('analyzes only the requested region', async () => {
+    const info = await probeMedia(file('half-moving.mp4'), FFPROBE);
+    const stream = info.videos[0];
+    if (stream === undefined) throw new Error('no video stream');
+    expect(stream.pixFmt).toBe('yuv420p');
+    const analyze = (x: number, w: number): Promise<number[]> =>
+      motionLevels(file('half-moving.mp4'), {
+        ffmpeg: FFMPEG,
+        fps: 30,
+        startSeconds: stream.startTime,
+        crop: regionToCrop(stream, { x, y: 0, w, h: 1 }, chromaShift(stream.pixFmt)),
+      });
+
+    const whole = await analyze(0, 1);
+    const left = await analyze(0, 0.5);
+    const right = await analyze(0.5, 0.5);
+    const threshold = parseThreshold('0.02');
+    expect(whole).toHaveLength(120);
+    // The moving pattern is in the right half only (frames 1-59; a scene change at 60).
+    expect(left.every((v) => v === 0)).toBe(true);
+    expect(right.slice(5, 55).every((v) => v >= threshold)).toBe(true);
+    expect(right.slice(70).every((v) => v === 0)).toBe(true);
+    // The same change is a bigger part of the right half than of the whole picture.
+    expect(right[10] ?? 0).toBeGreaterThan(whole[10] ?? 0);
   });
 
   it('analyzes a very short clip', async () => {

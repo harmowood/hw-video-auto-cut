@@ -2,6 +2,7 @@
 // Upstream license: Unlicense (public domain). See THIRD_PARTY_NOTICES.md.
 // Changes: Re-implemented: FFmpeg runs as a CLI child process instead of libav, and the frame difference is computed in TypeScript.
 import { spawn } from 'node:child_process';
+import type { CropRect } from '../core/region.js';
 import { roundHalfAwayFromZero, toUnorm16 } from '../core/units.js';
 
 export interface MotionOptions {
@@ -16,6 +17,11 @@ export interface MotionOptions {
   readonly fps: number;
   /** Start time of the video stream in seconds, subtracted from every frame time. */
   readonly startSeconds?: number;
+  /**
+   * Analyze only this part of the picture (from `regionToCrop`). It is cropped before the scale,
+   * so the region gets the full analysis width.
+   */
+  readonly crop?: CropRect | undefined;
 }
 
 const SHOWINFO_SIZE = /\ss:(\d+)x(\d+)\s/;
@@ -45,7 +51,12 @@ export async function motionLevels(file: string, options: MotionOptions): Promis
     fps,
     startSeconds = 0,
   } = options;
-  const chain = [`scale=${String(width)}:-1`, 'format=gray'];
+  const { crop } = options;
+  const chain: string[] = [];
+  if (crop !== undefined) {
+    chain.push(`crop=${[crop.width, crop.height, crop.x, crop.y].map(String).join(':')}`);
+  }
+  chain.push(`scale=${String(width)}:-1`, 'format=gray');
   if (blur > 0) chain.push(`gblur=sigma=${String(blur)}`);
   chain.push('showinfo');
   const args = [
