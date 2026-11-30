@@ -10,16 +10,19 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # Cancel superseded runs of a pull request, but let every run on `main` finish: consecutive
+  # merges would otherwise cancel each other and the required `CI` check would never complete.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Required jobs: Linux and Windows on every supported Node version.
   check:
     name: ${{ matrix.os }} / Node ${{ matrix.node }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest]
         node: [24, 26]
     steps:
       # Actions are pinned to full commit SHAs (checkout v7.0.1, setup-node v7.1.0).
@@ -30,55 +33,27 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
           cache: npm
-      - run: npm ci
-      - run: npm run format:check
-      - run: npm run lint
-      - run: npm run typecheck
-      - run: npm run test:unit
-      - name: Install FFmpeg (for integration tests)
-        shell: bash
-        run: |
-          install_ffmpeg() {
-            case "$RUNNER_OS" in
-              Linux)   sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg ;;
-              macOS)   brew install ffmpeg ;;
-              Windows) choco install ffmpeg -y --no-progress ;;
-            esac
-          }
-          # The package feeds are external services and sometimes time out (for example a 504
-          # from the Chocolatey feed), so retry a few times before failing.
-          for attempt in 1 2 3; do
-            if install_ffmpeg; then break; fi
-            if [ "$attempt" = 3 ]; then echo "FFmpeg installation failed" >&2; exit 1; fi
-            echo "Attempt $attempt failed; retrying in 20 s" >&2
-            sleep 20
-          done
-          ffmpeg -version | head -1
-          ffprobe -version | head -1
-      - run: npm run test:integration
-      - run: npm run build
-      - name: Verify the packed package
-        shell: bash
-        run: |
-          npm pack --silent
-          tarball=$(ls hw-video-auto-cut-*.tgz)
-          # Read the listing into a variable first: `grep -q` exits at the first match, which can
-          # make `tar` fail with a broken pipe under `set -o pipefail`.
-          listing=$(tar -tzf "$tarball")
-          grep -q 'package/dist/cli/index.js' <<< "$listing"
-          if grep -qE 'package/(tests|src)/' <<< "$listing"; then
-            echo "Unexpected files in the package" >&2
-            exit 1
-          fi
-          mkdir "$RUNNER_TEMP/pack-test"
-          cd "$RUNNER_TEMP/pack-test"
-          npm init -y >/dev/null
-          npm install "$GITHUB_WORKSPACE/$tarball" >/dev/null
-          npx --no-install hwvac --version
+      - uses: ./.github/actions/verify
+
+  # macOS is supported, but its hosted runners are often unavailable (the job is cancelled with
+  # "not acquired by Runner"), so this job is informational: `CI` does not depend on it and it is
+  # not a required check. Look at its result before a release.
+  check-macos:
+    name: macos-latest / Node 24 (not required)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24
+          cache: npm
+      - uses: ./.github/actions/verify
 
   # One stable check name for the branch ruleset ("Require status checks to pass"), so the rule does
-  # not have to change when the OS or Node matrix changes. It fails when any matrix job failed or
-  # was cancelled (for example when a runner could not be acquired).
+  # not have to change when the OS or Node matrix changes. It fails when any required matrix job
+  # failed or was cancelled. `check-macos` is deliberately not listed in `needs`.
   ci:
     name: CI
     if: ${{ always() }}
