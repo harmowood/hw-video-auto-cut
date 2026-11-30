@@ -1,0 +1,14 @@
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+.env
+.env.*
+# Never commit real recordings or generated test media
+*.mp4
+*.mkv
+*.mov
+*.webm
+*.wav
+*.m4a
+/tmp/
