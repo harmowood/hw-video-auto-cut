@@ -30,7 +30,7 @@ body:
     id: version
     attributes:
       label: hwvac version / hwvac のバージョン
-      placeholder: "hwvac --version"
+      placeholder: 'hwvac --version'
     validations:
       required: true
   - type: dropdown
@@ -44,17 +44,17 @@ body:
     id: node
     attributes:
       label: Node.js version / Node.js のバージョン
-      placeholder: "node -v"
+      placeholder: 'node -v'
   - type: input
     id: ffmpeg
     attributes:
       label: FFmpeg version / FFmpeg のバージョン
-      placeholder: "ffmpeg -version (first line)"
+      placeholder: 'ffmpeg -version (first line)'
   - type: textarea
     id: media
     attributes:
       label: Input details (container, codecs, resolution, frame rate, audio tracks) / 入力の情報
-      description: "e.g. the output of `ffprobe` with personal information removed / 個人情報を除いた ffprobe の出力など"
+      description: 'e.g. the output of `ffprobe` with personal information removed / 個人情報を除いた ffprobe の出力など'
   - type: textarea
     id: logs
     attributes:
