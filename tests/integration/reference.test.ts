@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { audioLevels } from '../../src/adapters/ffmpeg-audio.js';
 import { motionLevels } from '../../src/adapters/ffmpeg-video.js';
 import { probeMedia } from '../../src/adapters/ffprobe.js';
+import { chromaShift, regionToCrop, type Region } from '../../src/core/region.js';
 import { makeSaneTimebase, rationalToFloat } from '../../src/core/timebase.js';
 import { FFMPEG, FFPROBE } from '../helpers/exec.js';
 import { generateFixtures, type Fixture } from '../helpers/fixtures.js';
@@ -27,10 +28,10 @@ describe.skipIf(reference === undefined)('exact comparison with Auto-Editor 31.1
     return found.file;
   };
 
-  const referenceLevels = (input: string, method: 'motion' | 'audio', tb: string): number[] =>
+  const referenceLevels = (input: string, edit: string, tb: string): number[] =>
     execFileSync(
       reference ?? '',
-      ['levels', input, '--edit', method, '--display', 'd16', '--no-cache', '-tb', tb],
+      ['levels', input, '--edit', edit, '--display', 'd16', '--no-cache', '-tb', tb],
       { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
     )
       .split('\n')
@@ -58,6 +59,28 @@ describe.skipIf(reference === undefined)('exact comparison with Auto-Editor 31.1
       expect(mine).toEqual(
         referenceLevels(file(name), 'motion', `${String(tb.num)}/${String(tb.den)}`),
       );
+    });
+  }
+
+  const regions: readonly Region[] = [
+    { x: 0.5, y: 0, w: 0.5, h: 1 },
+    { x: 0, y: 0, w: 0.5, h: 1 },
+    { x: 0.3, y: 0.2, w: 0.45, h: 0.55 },
+    { x: 0.333, y: 0.111, w: 0.501, h: 0.777 },
+  ];
+  for (const region of regions) {
+    it(`motion levels in region ${JSON.stringify(region)} equal Auto-Editor's`, async () => {
+      const name = 'half-moving.mp4';
+      const stream = (await probeMedia(file(name), FFPROBE)).videos[0];
+      if (stream === undefined) throw new Error('no video stream');
+      const mine = await motionLevels(file(name), {
+        ffmpeg: FFMPEG,
+        fps: 30,
+        startSeconds: stream.startTime,
+        crop: regionToCrop(stream, region, chromaShift(stream.pixFmt)),
+      });
+      const edit = `motion:x=${String(region.x)},y=${String(region.y)},w=${String(region.w)},h=${String(region.h)}`;
+      expect(mine).toEqual(referenceLevels(file(name), edit, '30/1'));
     });
   }
 

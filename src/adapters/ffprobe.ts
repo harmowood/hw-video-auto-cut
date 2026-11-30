@@ -6,6 +6,11 @@ export interface VideoStreamInfo {
   readonly index: number;
   readonly avgFrameRate: Rational | undefined;
   readonly startTime: number;
+  /** Picture size in pixels (0 when ffprobe does not report it). */
+  readonly width: number;
+  readonly height: number;
+  /** FFmpeg pixel format name such as `yuv420p` (empty when unknown). */
+  readonly pixFmt: string;
 }
 
 export interface AudioStreamInfo {
@@ -26,6 +31,9 @@ interface ProbeStream {
   codec_type?: string;
   avg_frame_rate?: string;
   start_time?: string;
+  width?: number;
+  height?: number;
+  pix_fmt?: string;
   sample_rate?: string;
   channels?: number;
 }
@@ -60,6 +68,9 @@ export async function probeMedia(file: string, ffprobe = 'ffprobe'): Promise<Med
         index: videos.length,
         avgFrameRate: parseRational(stream.avg_frame_rate ?? ''),
         startTime: numberOr(stream.start_time, 0),
+        width: stream.width ?? 0,
+        height: stream.height ?? 0,
+        pixFmt: stream.pix_fmt ?? '',
       });
     } else if (stream.codec_type === 'audio') {
       audios.push({
