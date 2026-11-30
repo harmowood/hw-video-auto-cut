@@ -15,7 +15,7 @@ Pre-development (planning stage). Little or no code exists yet. See GitHub Issue
 - Language: TypeScript. An npm-distributed CLI (CLI name `hwvac`, package name `hw-video-auto-cut`).
 - Auto-Editor (written in Nim) is a reference source. Do not assume a clone can be used as the npm package as-is. When porting, record the source URL, base commit, ported scope, and changes in `THIRD_PARTY_NOTICES.md`.
 - FFmpeg / ffprobe are not bundled; they are external dependencies. Pass arguments to child processes as arrays; never build shell command strings.
-- Process videos locally only. Never send them to external services.
+- Process videos locally only. Never send them to external services. The tool works entirely on the user's machine apart from the external tools it needs (FFmpeg / ffprobe); **do not add features that require an AI model** (machine learning or generative AI, local or remote). Decision of 2026-11-30 (Issues #18 and #53 were closed as not planned).
 - All Markdown files in this repository contain both English and Japanese in the same file (English first, then Japanese). When you change one language, update the other in the same change.
 
 ### Prohibited
@@ -45,7 +45,7 @@ AI エージェント(Codex / Cowork / Claude Code 等)共通のルールです�
 - 言語は TypeScript。npm 配布の CLI(CLI 名 `hwvac`、パッケージ名 `hw-video-auto-cut`)。
 - Auto-Editor(Nim 製)は参照元。クローンをそのまま npm パッケージにできると仮定しない。移植するときは参照元 URL・基準コミット・移植範囲・変更点を `THIRD_PARTY_NOTICES.md` に記録する。
 - FFmpeg / ffprobe は同梱せず外部依存。子プロセスへの引数は配列で渡し、シェル文字列連結をしない。
-- 動画はローカル処理のみ。外部送信しない。
+- 動画はローカル処理のみ。外部送信しない。必要な外部ツール(FFmpeg / ffprobe)を除き、利用者のマシンだけで完結させる。**AI のモデル(機械学習・生成 AI。ローカルでも外部でも)を必要とする機能は、追加しない。** 2026-11-30 の決定(Issue #18 と #53 は、実施しないとしてクローズ)。
 - このリポジトリの Markdown ファイルは、英語と日本語を同一ファイルに記載する(英語を先、日本語を後)。片方を変更したら、同じ変更でもう片方も更新する。
 
 ### 禁止事項
