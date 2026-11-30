@@ -35,7 +35,7 @@ Target: `refs/tags/v*`. Rules: restrict deletions, block force pushes (non-fast-
 
 ### Open items
 
-- Add the CI checks to the required status checks (Issue #31). The recommended way is an aggregate job (for example `CI`) that depends on every matrix job, so the rule survives changes to the OS and Node matrix. Do not add `paths:` filters to the CI workflow: a required check that never runs blocks the pull request.
+- Add the single check `CI` to the required status checks (Issue #31); this is still to be done in the ruleset. `CI` is an aggregate job that depends on the required matrix jobs (Linux and Windows on Node 24 and 26) and survives changes to the matrix. **macOS is deliberately not required** (decision of 2026-11-30): it runs as the separate informational job `macos-latest / Node 24 (not required)` because GitHub's macOS runners are often unavailable. Do not add `paths:` filters to the CI workflow: a required check that never runs blocks the pull request. Check the macOS result before a release.
 - Do not require the `github-advanced-security` check: it failed once because of a GitHub-side error unrelated to the change.
 
 ## 日本語
@@ -71,5 +71,5 @@ Target: `refs/tags/v*`. Rules: restrict deletions, block force pushes (non-fast-
 
 ### 未了の事項
 
-- CI のチェックを、必須のステータスチェックに追加する(Issue #31)。推奨の方法は、すべてのマトリクスのジョブに依存する集約ジョブ(例: `CI`)を作ることで、OS や Node のマトリクスを変えても、ルールが壊れない。CI のワークフローに `paths:` フィルターを付けないこと。実行されない必須のチェックは、PR をマージできなくする。
+- 必須のステータスチェックに、`CI` の 1 件だけを追加する(Issue #31)。ルールセットでの追加は、まだ行っていない。`CI` は、必須のマトリクスのジョブ(Linux と Windows の Node 24・26)に依存する集約ジョブで、マトリクスの変更に強い。**macOS は、意図的に必須にしない**(2026-11-30 の決定): GitHub の macOS ランナーが確保できないことが多いため、別の参考情報のジョブ `macos-latest / Node 24 (not required)` として実行する。CI のワークフローに `paths:` フィルターを付けないこと。実行されない必須のチェックは、PR をマージできなくする。リリースの前に、macOS の結果を確認する。
 - `github-advanced-security` のチェックは必須にしない。GitHub 側の内部エラーで、変更とは無関係に、一度失敗した。
