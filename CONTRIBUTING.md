@@ -12,7 +12,18 @@ The project is currently pre-development. Work items are collected in [Issues](h
 4. When bringing in third-party code, record its origin and license in `THIRD_PARTY_NOTICES.md`.
 5. Write Markdown files in both English and Japanese in the same file (English first, then Japanese).
 
-Development environment details (supported Node.js versions, lint, test steps) will be added here once they exist.
+Setup, commands, and test details are in [docs/development.md](docs/development.md).
+
+### Merging
+
+`main` is protected by a repository ruleset (details and the last verification: [docs/repository-settings.md](docs/repository-settings.md)):
+
+- Changes go through a pull request (no required approvals, because there is a single maintainer); direct pushes, force pushes, and deleting `main` are blocked.
+- Allowed merge methods: merge commit and squash.
+- Required status checks: the rule is enabled but **no check is listed yet**, so CI is not enforced. Wait for the CI jobs to pass before merging anyway (Issue #31 tracks adding the checks).
+- Head branches are deleted automatically after merging.
+- Tags matching `v*` cannot be deleted or moved (needed for releases).
+- Repository admins can bypass the rules for pull requests only, for emergencies.
 
 For rules aimed at AI agents, see [AGENTS.md](AGENTS.md).
 
@@ -26,6 +37,17 @@ For rules aimed at AI agents, see [AGENTS.md](AGENTS.md).
 4. 第三者コードを取り込む場合は `THIRD_PARTY_NOTICES.md` に由来とライセンスを記録してください。
 5. Markdown ファイルは、英語と日本語を同一ファイルに記載してください(英語を先、日本語を後)。
 
-開発環境(Node.js の対応バージョン、lint、テスト手順)は整備後にここへ記載します。
+セットアップ、コマンド、テストの詳細は [docs/development.md](docs/development.md) にあります。
+
+### マージについて
+
+`main` は、リポジトリのルールセットで保護されています(設定内容と最終確認は [docs/repository-settings.md](docs/repository-settings.md)):
+
+- 変更は PR 経由で行います(メンテナーが 1 人のため、必須の承認数は 0)。直接 push、強制 push、`main` の削除はできません。
+- 許可するマージ方法は、マージコミットと squash です。
+- 必須のステータスチェック: ルールは有効ですが、**チェックがまだ 1 件も登録されていない**ため、CI は強制されていません。それでも、CI の全ジョブが通ってからマージしてください(チェックの追加は Issue #31 で管理)。
+- マージ後、ブランチは自動で削除されます。
+- `v*` に一致するタグは、削除も移動もできません(リリースのため)。
+- リポジトリの管理者は、緊急時に限り、PR についてだけルールを回避できます。
 
 AI エージェント向けのルールは [AGENTS.md](AGENTS.md) を参照してください。
