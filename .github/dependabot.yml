@@ -10,7 +10,7 @@ updates:
       # `typescript` dependency stays on 6.x. TypeScript 7 is the `typescript7` alias.
       - dependency-name: typescript
         update-types: ['version-update:semver-major']
-      # Keep the types aligned with the oldest supported Node.js (22).
+      # Keep the types aligned with the oldest supported Node.js (24).
       - dependency-name: '@types/node'
         update-types: ['version-update:semver-major']
   - package-ecosystem: github-actions
