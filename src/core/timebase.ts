@@ -1,3 +1,6 @@
+// Derived from Auto-Editor 31.11.0 (commit 5a4a5ee992eb45afaebbdc798ef7cfebd180c33f), src/media.nim (`makeSaneTimebase`).
+// Upstream license: Unlicense (public domain). See THIRD_PARTY_NOTICES.md.
+// Changes: The rational approximation uses continued fractions instead of libav's `av_d2q`.
 import { roundHalfAwayFromZero } from './units.js';
 
 /** A rational number of frames per second; `den` is never 0. */
