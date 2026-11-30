@@ -15,9 +15,58 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Decide whether the change touches anything but documentation. The workflow always runs (no
+  # `paths:` filter), because a required check that never runs would block the pull request; a
+  # documentation-only change simply skips the test jobs and `CI` below passes.
+  changes:
+    name: Detect code changes
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.classify.outputs.code }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: classify
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          # The files changed by this pull request (the merge commit against its first parent) or by
+          # this push. When the range is unknown, treat the change as code.
+          if [ "$EVENT" = "pull_request" ]; then
+            range="HEAD^1 HEAD"
+          elif [ -n "$BEFORE" ] && ! [[ "$BEFORE" =~ ^0+$ ]] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            range="$BEFORE HEAD"
+          else
+            range=""
+          fi
+          code=true
+          if [ -n "$range" ]; then
+            changed=$(git diff --name-only $range)
+            echo "Changed files:"; echo "$changed"
+            if [ -n "$changed" ]; then
+              code=false
+              while IFS= read -r file; do
+                case "$file" in
+                  # The unit tests read this file (provenance and license checks).
+                  THIRD_PARTY_NOTICES.md) code=true ;;
+                  *.md | docs/* | LICENSE) ;;
+                  *) code=true ;;
+                esac
+              done <<< "$changed"
+            fi
+          fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "Code changes: $code"
+
   # Required jobs: Linux and Windows on every supported Node version.
   check:
     name: ${{ matrix.os }} / Node ${{ matrix.node }}
+    needs: changes
+    if: ${{ needs.changes.outputs.code == 'true' }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -40,6 +89,8 @@ jobs:
   # not a required check. Look at its result before a release.
   check-macos:
     name: macos-latest / Node 24 (not required)
+    needs: changes
+    if: ${{ needs.changes.outputs.code == 'true' }}
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -52,17 +103,25 @@ jobs:
       - uses: ./.github/actions/verify
 
   # One stable check name for the branch ruleset ("Require status checks to pass"), so the rule does
-  # not have to change when the OS or Node matrix changes. It fails when any required matrix job
-  # failed or was cancelled. `check-macos` is deliberately not listed in `needs`.
+  # not have to change when the OS or Node matrix changes. It fails when the change detection failed
+  # or when any required matrix job failed or was cancelled; for a documentation-only change the test
+  # jobs are skipped on purpose and it passes. `check-macos` is deliberately not listed in `needs`.
   ci:
     name: CI
     if: ${{ always() }}
-    needs: [check]
+    needs: [changes, check]
     runs-on: ubuntu-latest
     steps:
       - name: Require every matrix job to succeed
         env:
+          CHANGES: ${{ needs.changes.result }}
+          CODE: ${{ needs.changes.outputs.code }}
           RESULT: ${{ needs.check.result }}
         run: |
-          echo "Matrix result: $RESULT"
-          test "$RESULT" = "success"
+          echo "Change detection: $CHANGES; code changes: $CODE; matrix result: $RESULT"
+          test "$CHANGES" = "success"
+          if [ "$CODE" = "true" ]; then
+            test "$RESULT" = "success"
+          else
+            echo "Documentation-only change: the test jobs were skipped on purpose."
+          fi
