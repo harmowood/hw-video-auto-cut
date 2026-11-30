@@ -7,9 +7,9 @@
 | 項目 | 内容 |
 | --- | --- |
 | 参照元 | https://github.com/WyattBlue/auto-editor |
-| 基準タグ・コミット | 未定(Issue で調査・固定する) |
-| リポジトリ本体のライセンス | Unlicense(移植対象ごとに再確認が必要) |
-| 移植範囲 | 未定 |
+| 基準タグ・コミット | `31.11.0` / `5a4a5ee992eb45afaebbdc798ef7cfebd180c33f`(2026-11-28) |
+| リポジトリ本体のライセンス | Unlicense(移植対象ごとに再確認が必要。`src/vendor/` と一部の `src/lib/` は別ライセンスで、移植しない。詳細は `docs/upstream-auto-editor.md`) |
+| 移植範囲 | 未定(提案: `src/lib/editutil.nim` の余白・平滑化、動き/音声検出のアルゴリズム。詳細は `docs/upstream-auto-editor.md`)。現時点で移植したコードはない |
 | 変更点 | 未定 |
 
 ## FFmpeg / ffprobe
