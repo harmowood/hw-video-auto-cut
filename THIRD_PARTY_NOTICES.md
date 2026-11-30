@@ -23,7 +23,7 @@ This file records the origin and license of third-party code and dependencies th
 | Official information | https://ffmpeg.org/legal.html |
 | Bundled | Not bundled in the npm package (automatic download is planned) |
 | License | Generally LGPL 2.1 or later. Builds with GPL-only options enabled are covered by the GPL. Check each adopted build. |
-| Source, version, SHA-256 | To be decided |
+| Source, version, SHA-256 | Proposed in `docs/adr/0002-ffmpeg-acquisition.md`: GPL builds from BtbN/FFmpeg-Builds (Windows, Linux) and ffmpeg.martin-riedl.de (macOS); version 9.1; SHA-256 pins to be generated and verified |
 
 ### npm dependencies
 
@@ -50,7 +50,7 @@ None yet. Add entries when dependencies are introduced.
 | 公式情報 | https://ffmpeg.org/legal.html |
 | 同梱の有無 | npm 配布物には同梱しない方針(自動取得) |
 | ライセンス | 原則 LGPL 2.1 以降。GPL 対象オプションを有効にしたビルドには GPL が適用される。採用ビルドごとに確認が必要 |
-| 配布元・版・SHA-256 | 未定 |
+| 配布元・版・SHA-256 | `docs/adr/0002-ffmpeg-acquisition.md` で提案: GPL ビルドを、BtbN/FFmpeg-Builds(Windows、Linux)と ffmpeg.martin-riedl.de(macOS)から取得。版は 9.1。SHA-256 の固定値は、生成と検証がこれから |
 
 ### npm 依存パッケージ
 

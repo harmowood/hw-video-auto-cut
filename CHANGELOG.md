@@ -13,6 +13,7 @@ Follows the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format and 
 - Initial documents (README, AGENTS, CLAUDE, CONTRIBUTING, SECURITY, THIRD_PARTY_NOTICES)
 - Auto-Editor investigation record (`docs/upstream-auto-editor.md`)
 - Port scope and data-flow design (`docs/adr/0001-port-scope-and-data-flow.md`)
+- FFmpeg / ffprobe discovery and acquisition design (`docs/adr/0002-ffmpeg-acquisition.md`)
 
 #### Changed
 
@@ -29,6 +30,7 @@ Follows the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format and 
 - 初期ドキュメント(README、AGENTS、CLAUDE、CONTRIBUTING、SECURITY、THIRD_PARTY_NOTICES)
 - Auto-Editor 調査記録(`docs/upstream-auto-editor.md`)
 - 移植範囲とデータの流れの設計(`docs/adr/0001-port-scope-and-data-flow.md`)
+- FFmpeg / ffprobe の検出と自動取得の設計(`docs/adr/0002-ffmpeg-acquisition.md`)
 
 #### Changed
 
