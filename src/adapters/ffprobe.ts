@@ -1,3 +1,6 @@
+import { spawn } from 'node:child_process';
+import { createInterface } from 'node:readline';
+import { roundHalfAwayFromZero } from '../core/units.js';
 import { parseRational, type Rational } from '../core/timebase.js';
 import { runCapture } from './process.js';
 
@@ -83,4 +86,58 @@ export async function probeMedia(file: string, ffprobe = 'ffprobe'): Promise<Med
   }
   const duration = Number(data.format?.duration);
   return { videos, audios, durationSeconds: Number.isFinite(duration) ? duration : undefined };
+}
+
+/**
+ * Timebase-frame extent of the selected video, using decoded timestamps rather than container
+ * duration (which may include longer audio). Stream the output to keep memory bounded for long clips.
+ */
+export async function probeVideoFrameCount(
+  file: string,
+  fps: number,
+  startSeconds: number,
+  ffprobe = 'ffprobe',
+): Promise<number> {
+  const child = spawn(
+    ffprobe,
+    [
+      '-v',
+      'error',
+      '-select_streams',
+      'v:0',
+      '-show_frames',
+      '-show_entries',
+      'frame=best_effort_timestamp_time',
+      '-of',
+      'csv=p=0',
+      file,
+    ],
+    { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true },
+  );
+  const lines = createInterface({ input: child.stdout });
+  let count = 0;
+  let invalid = false;
+  let errorText = '';
+  lines.on('line', (line) => {
+    // CSV may append side-data columns to a frame timestamp, or emit blank side-data lines.
+    if (line.trim() === '') return;
+    const timestamp = Number(line.split(',')[0]);
+    if (!Number.isFinite(timestamp)) {
+      invalid = true;
+      return;
+    }
+    count = Math.max(count, roundHalfAwayFromZero((timestamp - startSeconds) * fps) + 1);
+  });
+  child.stderr.on('data', (chunk: Buffer) => {
+    errorText = (errorText + chunk.toString('utf8')).slice(-1000);
+  });
+  await new Promise<void>((resolve, reject) => {
+    child.on('error', reject);
+    child.on('close', (code) => {
+      if (code !== 0) reject(new Error(`ffprobe exited with code ${String(code)}: ${errorText}`));
+      else if (invalid || count <= 0) reject(new Error('Cannot determine video frame extent'));
+      else resolve();
+    });
+  });
+  return count;
 }

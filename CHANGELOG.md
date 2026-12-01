@@ -10,6 +10,8 @@ Follows the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format and 
 
 #### Added
 
+- Detection modes (`motion`, `audio`, `combined`, `auto`) with silent-audio protection, track selection, structured results and warnings; CLI/report wiring remains pending (#5).
+
 - Initial documents (README, AGENTS, CLAUDE, CONTRIBUTING, SECURITY, THIRD_PARTY_NOTICES)
 - Auto-Editor investigation record (`docs/upstream-auto-editor.md`)
 - Port scope and data-flow design (`docs/adr/0001-port-scope-and-data-flow.md`)
@@ -36,6 +38,8 @@ Follows the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format and 
 ### [Unreleased]
 
 #### Added
+
+- 検出モード(`motion`、`audio`、`combined`、`auto`)。無音時の保護、音声トラック指定、構造化した結果・警告。CLI・レポート接続は未実装(#5)。
 
 - 初期ドキュメント(README、AGENTS、CLAUDE、CONTRIBUTING、SECURITY、THIRD_PARTY_NOTICES)
 - Auto-Editor 調査記録(`docs/upstream-auto-editor.md`)
