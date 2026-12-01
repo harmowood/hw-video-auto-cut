@@ -1,6 +1,6 @@
 // Derived from Auto-Editor 31.11.0 (commit 5a4a5ee992eb45afaebbdc798ef7cfebd180c33f), src/analyze/audio.nim (`loudness`).
 // Upstream license: Unlicense (public domain). See THIRD_PARTY_NOTICES.md.
-// Changes: Re-implemented: FFmpeg decodes to PCM through a pipe instead of libav, and the chunk peaks are computed in TypeScript.
+// Changes: Re-implemented: FFmpeg decodes to PCM through a pipe instead of libav, and the chunk peaks are computed in TypeScript. Optional sample-aligned timestamp offset trims or pads PCM.
 import { spawn } from 'node:child_process';
 import { toUnorm16 } from '../core/units.js';
 
@@ -16,6 +16,8 @@ export interface AudioLevelOptions {
   readonly fps: number;
   /** Only this 0-based channel; -1 (default) uses all channels. */
   readonly channel?: number;
+  /** Audio start minus video start, in seconds. Trim earlier audio or pad later audio. */
+  readonly offsetSeconds?: number;
 }
 
 /**
@@ -27,7 +29,15 @@ export interface AudioLevelOptions {
  */
 export async function audioLevels(file: string, options: AudioLevelOptions): Promise<number[]> {
   const { ffmpeg = 'ffmpeg', audioStream = 0, sampleRate, channels, fps, channel = -1 } = options;
+  if (!Number.isFinite(options.offsetSeconds ?? 0)) throw new Error('Invalid audio offset');
   if (sampleRate <= 0 || channels <= 0) throw new Error('Invalid audio stream information');
+  const offsetSamples = Math.round((options.offsetSeconds ?? 0) * sampleRate);
+  const alignment =
+    offsetSamples > 0
+      ? ['-af', `adelay=${String(offsetSamples)}S:all=1`]
+      : offsetSamples < 0
+        ? ['-af', `atrim=start_sample=${String(-offsetSamples)}`]
+        : [];
   const args = [
     '-v',
     'error',
@@ -35,6 +45,7 @@ export async function audioLevels(file: string, options: AudioLevelOptions): Pro
     file,
     '-map',
     `0:a:${String(audioStream)}`,
+    ...alignment,
     '-f',
     's16le',
     '-acodec',
