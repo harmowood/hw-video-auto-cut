@@ -17,6 +17,7 @@ Follows the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format and 
 - Rectangular region selection for motion analysis, identical to Auto-Editor's (`src/core/region.ts`)
 - Provenance headers on ported files, kept in step with `THIRD_PARTY_NOTICES.md` by a test
 - Dependency license check (allowed-license list and notices) as a unit test
+- JSON report builder with a fixed schema (version 1), source and output time mapping, and all-kept / all-removed flags (`src/report/report.ts`, `docs/report-format.md`)
 - Cache of analysis results (levels) keyed by file, analysis kind, and parameters, so thresholds can be tried again without analyzing again (`src/adapters/level-cache.ts`)
 - Short audio fades at cut points, as an FFmpeg filter graph builder (`src/adapters/ffmpeg-audio-filter.ts`)
 - CI: macOS is informational (Node 24 only) and `CI` is the single check to require; documentation-only changes skip the test jobs through a change-detection job, and `main` runs are never cancelled
@@ -43,6 +44,7 @@ Follows the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format and 
 - 動き検出の矩形の領域指定。Auto-Editor と同一(`src/core/region.ts`)
 - 移植したファイルの由来の表記と、`THIRD_PARTY_NOTICES.md` との整合を保つテスト
 - 依存パッケージのライセンス検査(許可リストと notices の整合)の単体テスト
+- JSON レポートの組み立て。固定したスキーマ(版 1)、元と出力の時刻の対応、全保持・全除外の識別(`src/report/report.ts`、`docs/report-format.md`)
 - 解析結果(レベル)のキャッシュ。ファイル・解析の種類・パラメーターをキーにし、閾値を、再解析なしで試せる(`src/adapters/level-cache.ts`)
 - カット点の短い音のフェード。FFmpeg のフィルターグラフの組み立て(`src/adapters/ffmpeg-audio-filter.ts`)
 - CI: macOS は参考情報(Node 24 のみ)で、必須にするのは `CI` の 1 つ。文書だけの変更は、変更の判定のジョブにより、テストのジョブをスキップする。`main` の実行は、キャンセルしない
