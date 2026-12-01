@@ -1,6 +1,6 @@
 import { audioLevels } from '../adapters/ffmpeg-audio.js';
 import { motionLevels } from '../adapters/ffmpeg-video.js';
-import { probeMedia } from '../adapters/ffprobe.js';
+import { probeMedia, probeVideoFrameCount } from '../adapters/ffprobe.js';
 import { chromaShift, regionToCrop, type Region } from '../core/region.js';
 import { makeSaneTimebase, rationalToFloat } from '../core/timebase.js';
 import { detect, type DetectionOptions } from './detect.js';
@@ -32,17 +32,23 @@ export async function detectMedia(file: string, options: MediaDetectionOptions) 
     options.region === undefined
       ? undefined
       : regionToCrop(video, options.region, chromaShift(video.pixFmt));
+  const analyzeMotion = () =>
+    motionLevels(file, {
+      fps,
+      startSeconds: video.startTime,
+      crop,
+      ...(options.ffmpeg === undefined ? {} : { ffmpeg: options.ffmpeg }),
+      ...(options.width === undefined ? {} : { width: options.width }),
+      ...(options.blur === undefined ? {} : { blur: options.blur }),
+    });
+  // Reuse motion decoding when needed; audio-only mode probes timestamps without pixel analysis.
+  const motion = options.mode === 'audio' ? undefined : await analyzeMotion();
+  const videoFrameCount =
+    motion?.length ?? (await probeVideoFrameCount(file, fps, video.startTime, options.ffprobe));
   const result = await detect(
     {
-      motion: () =>
-        motionLevels(file, {
-          fps,
-          startSeconds: video.startTime,
-          crop,
-          ...(options.ffmpeg === undefined ? {} : { ffmpeg: options.ffmpeg }),
-          ...(options.width === undefined ? {} : { width: options.width }),
-          ...(options.blur === undefined ? {} : { blur: options.blur }),
-        }),
+      videoFrameCount,
+      motion: () => (motion === undefined ? analyzeMotion() : Promise.resolve(motion)),
       ...(audio === undefined
         ? {}
         : {

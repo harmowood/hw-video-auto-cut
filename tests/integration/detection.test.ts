@@ -69,6 +69,62 @@ describe('media detection', () => {
     }
   });
 
+  it('bounds long audio to decoded video frames in all audio-dependent modes', async () => {
+    const path = file('long-audio.mkv');
+    await run(FFMPEG, [
+      '-v',
+      'error',
+      '-i',
+      file('no-audio.mp4'),
+      '-f',
+      'lavfi',
+      '-i',
+      'sine=frequency=440:sample_rate=48000:duration=6',
+      '-map',
+      '0:v',
+      '-map',
+      '1:a',
+      '-c:v',
+      'copy',
+      '-c:a',
+      'pcm_s16le',
+      path,
+    ]);
+    for (const mode of ['audio', 'combined', 'auto'] as const) {
+      const result = await detectMedia(path, { ...options, mode, marginBefore: 6, marginAfter: 6 });
+      expect(result.frameCount).toBe(120);
+      expect(result.mask).toHaveLength(120);
+      expect(result.kept).toEqual([{ start: 0, end: 120 }]);
+    }
+  });
+
+  it('uses the same timebase extent for VFR timestamp probing and motion decoding', async () => {
+    const path = file('vfr-audio.mkv');
+    await run(FFMPEG, [
+      '-v',
+      'error',
+      '-i',
+      file('vfr.mp4'),
+      '-f',
+      'lavfi',
+      '-i',
+      'sine=frequency=440:sample_rate=48000:duration=6',
+      '-map',
+      '0:v',
+      '-map',
+      '1:a',
+      '-c:v',
+      'copy',
+      '-c:a',
+      'pcm_s16le',
+      path,
+    ]);
+    const motion = await detectMedia(path, { ...options, mode: 'motion' });
+    const audio = await detectMedia(path, { ...options, mode: 'audio' });
+    expect(audio.frameCount).toBe(motion.frameCount);
+    expect(audio.kept.every(({ end }) => end <= motion.frameCount)).toBe(true);
+  });
+
   it('trims audio that starts before the video origin', async () => {
     const levels = await audioLevels(file('tone-bursts.mp4'), {
       ffmpeg: FFMPEG,

@@ -20,6 +20,8 @@ export interface DetectionOptions {
 }
 
 export interface DetectionSources {
+  /** Authoritative video extent; truncate or false-pad before classification/postprocessing. */
+  readonly videoFrameCount?: number;
   readonly motion: () => Promise<number[]>;
   /** Absent when the selected media has no audio track. */
   readonly audio?: () => Promise<number[]>;
@@ -31,6 +33,7 @@ export interface DetectionWarning {
 }
 
 export interface DetectionResult {
+  readonly frameCount: number;
   readonly requestedMode: DetectionMode;
   readonly effectiveMode: EffectiveMode;
   readonly audioState: AudioState;
@@ -84,6 +87,14 @@ export async function detect(
   if (settings.minCut < 0 || settings.minClip < 0)
     throw new Error('Minimum lengths cannot be negative');
 
+  const frameCount = sources.videoFrameCount;
+  if (frameCount !== undefined && (!Number.isSafeInteger(frameCount) || frameCount <= 0)) {
+    throw new Error('Video frame count must be a positive integer');
+  }
+  const fit = (mask: Mask): Mask =>
+    frameCount === undefined
+      ? mask
+      : Array.from({ length: frameCount }, (_, i) => mask[i] ?? false);
   const warnings: DetectionWarning[] = [];
   let audioState: AudioState = sources.audio === undefined ? 'missing' : 'not-analyzed';
   let effectiveMode: EffectiveMode = options.mode === 'auto' ? 'motion' : options.mode;
@@ -96,8 +107,8 @@ export async function detect(
     } else {
       const levels = await sources.audio();
       validateLevels(levels);
-      audioMask = levelsToMask(levels, options.audioThreshold);
-      audioState = levels.every((v) => v === 0)
+      audioMask = fit(levelsToMask(levels, options.audioThreshold));
+      audioState = levels.slice(0, frameCount).every((v) => v === 0)
         ? 'silent'
         : audioMask.some(Boolean)
           ? 'active'
@@ -128,7 +139,7 @@ export async function detect(
   if (effectiveMode !== 'audio') {
     const motion = await sources.motion();
     validateLevels(motion);
-    const motionMask = levelsToMask(motion, options.motionThreshold);
+    const motionMask = fit(levelsToMask(motion, options.motionThreshold));
     mask = effectiveMode === 'combined' ? orMasks(motionMask, audioMask) : motionMask;
   }
   mask = smooth(
@@ -137,6 +148,7 @@ export async function detect(
     settings.minClip,
   );
   return {
+    frameCount: mask.length,
     requestedMode: options.mode,
     effectiveMode,
     audioState,

@@ -102,6 +102,44 @@ describe('detection modes', () => {
     expect(result.kept).toEqual([{ start: 3, end: 8 }]);
   });
 
+  it('bounds both modalities before margin and smoothing', async () => {
+    const result = await detect(
+      {
+        videoFrameCount: 3,
+        motion: () => Promise.resolve([0, 0, 0]),
+        audio: () => Promise.resolve([0, 0, 0, 20, 20]),
+      },
+      { ...options, mode: 'combined', marginBefore: 2, minClip: 2 },
+    );
+    expect(result.frameCount).toBe(3);
+    expect(result.mask).toEqual([false, false, false]);
+    expect(result.kept).toEqual([]);
+  });
+
+  it('ignores audio outside the video when choosing auto mode', async () => {
+    const result = await detect(
+      { ...sources(), videoFrameCount: 2, audio: () => Promise.resolve([0, 0, 20]) },
+      { ...options, mode: 'auto' },
+    );
+    expect(result.effectiveMode).toBe('motion');
+    expect(result.audioState).toBe('silent');
+  });
+
+  it('false-pads short audio to the full video extent', async () => {
+    const result = await detect(
+      { ...sources(), videoFrameCount: 5, audio: () => Promise.resolve([20]) },
+      { ...options, mode: 'audio' },
+    );
+    expect(result.frameCount).toBe(5);
+    expect(result.mask).toEqual([true, false, false, false, false]);
+  });
+
+  it.each([0, -1, 1.5, NaN])('rejects invalid video frame count %s', async (videoFrameCount) => {
+    await expect(
+      detect({ ...sources(), videoFrameCount }, { ...options, mode: 'auto' }),
+    ).rejects.toThrow('frame count');
+  });
+
   it('propagates decode errors instead of silently changing mode', async () => {
     await expect(
       detect(
