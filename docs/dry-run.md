@@ -45,3 +45,9 @@ node dist/cli/index.js recording.mp4 --dry-run --mode auto --motion-threshold 0.
 レポートはツールとFFmpeg/ffprobeの版、指定・実際のモード、音声状態、解決済みUnorm16閾値、フレーム単位の余白・最小長、解析条件、実際のクロップ座標（全体ならnull）、保持・除外区間、元と出力の時刻対応を含みます。[report-format.md](report-format.md) も参照してください。書き出し工程はなく、出力側の時刻は予定です。dry-runもデコードが必要で、安価なメタデータ確認ではありません。時間指定の解決用にメタデータを検査し、検出処理内でも検査します。長尺のコストは未測定です(#16)。
 
 このコマンドはキャッシュ接続PR #68に依存し、そのブランチを基準にPRを作成します。フォルダー探索(#69)、動画出力(#70)、一括失敗の集計、FFmpeg自動取得(#9)は別作業です。ローカル検証はLinux / Node 24 / FFmpeg 7.1.5で、Windows/LinuxはPR CI対象、macOS CIは無効です。
+
+## Parallel analysis / 並行解析
+
+`--parallel-analysis` lets combined and auto mode analyze the video and selected audio track concurrently when both are present. It uses the same thresholds and analysis cache as sequential execution. The default stays sequential. Concurrent decoding can increase CPU and memory use, and performance on long recordings still needs measurement.
+
+`--parallel-analysis` を指定すると、音声トラックがある combined・auto モードで映像と音声を同時に解析します。閾値と解析キャッシュは順次実行と共通です。既定は順次実行です。同時実行ではCPUやメモリの使用量が増える場合があり、長尺での性能は今後測定します。
