@@ -1,3 +1,5 @@
+import { cachedLevels, type CacheOptions } from '../adapters/level-cache.js';
+import { runCapture } from '../adapters/process.js';
 import { audioLevels } from '../adapters/ffmpeg-audio.js';
 import { motionLevels } from '../adapters/ffmpeg-video.js';
 import { probeMedia, probeVideoFrameCount } from '../adapters/ffprobe.js';
@@ -12,6 +14,8 @@ export interface MediaDetectionOptions extends DetectionOptions {
   readonly region?: Region;
   readonly width?: number;
   readonly blur?: number;
+  /** Defaults to the per-user level cache; enabled:false bypasses reads and writes. */
+  readonly cache?: CacheOptions;
 }
 
 /** Analyze locally; returns decisions and provenance for a future CLI/report consumer. Never writes media. */
@@ -32,15 +36,37 @@ export async function detectMedia(file: string, options: MediaDetectionOptions) 
     options.region === undefined
       ? undefined
       : regionToCrop(video, options.region, chromaShift(video.pixFmt));
+  // Include the actual decoder build, not just its path: upgrades can change decoded levels.
+  const decoder =
+    options.cache?.enabled === false
+      ? ''
+      : await runCapture(options.ffmpeg ?? 'ffmpeg', ['-version']);
+  const params = { algorithm: 1, decoder, executable: options.ffmpeg ?? 'ffmpeg', timebase };
   const analyzeMotion = () =>
-    motionLevels(file, {
-      fps,
-      startSeconds: video.startTime,
-      crop,
-      ...(options.ffmpeg === undefined ? {} : { ffmpeg: options.ffmpeg }),
-      ...(options.width === undefined ? {} : { width: options.width }),
-      ...(options.blur === undefined ? {} : { blur: options.blur }),
-    });
+    cachedLevels(
+      {
+        file,
+        kind: 'motion',
+        params: {
+          ...params,
+          videoStream: video.index,
+          startSeconds: video.startTime,
+          width: options.width ?? 400,
+          blur: options.blur ?? 9,
+          crop: crop ?? null,
+        },
+      },
+      () =>
+        motionLevels(file, {
+          fps,
+          startSeconds: video.startTime,
+          crop,
+          ...(options.ffmpeg === undefined ? {} : { ffmpeg: options.ffmpeg }),
+          ...(options.width === undefined ? {} : { width: options.width }),
+          ...(options.blur === undefined ? {} : { blur: options.blur }),
+        }),
+      options.cache,
+    );
   // Reuse motion decoding when needed; audio-only mode probes timestamps without pixel analysis.
   const motion = options.mode === 'audio' ? undefined : await analyzeMotion();
   const videoFrameCount =
@@ -53,14 +79,29 @@ export async function detectMedia(file: string, options: MediaDetectionOptions) 
         ? {}
         : {
             audio: () => {
-              return audioLevels(file, {
-                fps,
-                offsetSeconds: audio.startTime - video.startTime,
-                audioStream,
-                sampleRate: audio.sampleRate,
-                channels: audio.channels,
-                ...(options.ffmpeg === undefined ? {} : { ffmpeg: options.ffmpeg }),
-              });
+              return cachedLevels(
+                {
+                  file,
+                  kind: 'audio',
+                  params: {
+                    ...params,
+                    audioStream,
+                    sampleRate: audio.sampleRate,
+                    channels: audio.channels,
+                    offsetSeconds: audio.startTime - video.startTime,
+                  },
+                },
+                () =>
+                  audioLevels(file, {
+                    fps,
+                    offsetSeconds: audio.startTime - video.startTime,
+                    audioStream,
+                    sampleRate: audio.sampleRate,
+                    channels: audio.channels,
+                    ...(options.ffmpeg === undefined ? {} : { ffmpeg: options.ffmpeg }),
+                  }),
+                options.cache,
+              );
             },
           }),
     },

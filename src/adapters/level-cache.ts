@@ -217,8 +217,12 @@ export async function cachedLevels(
   } catch {
     return compute(); // the file cannot be examined; let the analysis report the real problem
   }
-  const hit = await readLevels(directory, key);
-  if (hit !== undefined) return hit;
+  try {
+    const hit = await readLevels(directory, key);
+    if (hit !== undefined) return hit;
+  } catch {
+    // Even a damaged entry that cannot be removed must not fail analysis.
+  }
 
   const levels = await compute();
   try {
