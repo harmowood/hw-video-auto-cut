@@ -1,3 +1,4 @@
+import { audioAnalysisFilters } from '../core/audio-bandpass.js';
 import { cachedLevels, type CacheOptions } from '../adapters/level-cache.js';
 import { runCapture } from '../adapters/process.js';
 import { audioLevels } from '../adapters/ffmpeg-audio.js';
@@ -14,6 +15,8 @@ export interface MediaDetectionOptions extends DetectionOptions {
   readonly region?: Region;
   readonly width?: number;
   readonly blur?: number;
+  readonly audioHighpassHz?: number;
+  readonly audioLowpassHz?: number;
   /** Defaults to the per-user level cache; enabled:false bypasses reads and writes. */
   readonly cache?: CacheOptions;
 }
@@ -29,6 +32,14 @@ export async function detectMedia(file: string, options: MediaDetectionOptions) 
   const audio = media.audios[audioStream];
   if (options.audioStream !== undefined && audio === undefined) {
     throw new Error(`Audio stream ${String(audioStream)} does not exist`);
+  }
+  const bandpass = {
+    ...(options.audioHighpassHz === undefined ? {} : { highpassHz: options.audioHighpassHz }),
+    ...(options.audioLowpassHz === undefined ? {} : { lowpassHz: options.audioLowpassHz }),
+  };
+  if (options.audioHighpassHz !== undefined || options.audioLowpassHz !== undefined) {
+    if (audio === undefined) throw new Error('Audio bandpass requires an audio track');
+    audioAnalysisFilters(bandpass, audio.sampleRate);
   }
   const timebase = makeSaneTimebase(video.avgFrameRate);
   const fps = rationalToFloat(timebase);
@@ -86,6 +97,8 @@ export async function detectMedia(file: string, options: MediaDetectionOptions) 
                   params: {
                     ...params,
                     audioStream,
+                    highpassHz: options.audioHighpassHz ?? null,
+                    lowpassHz: options.audioLowpassHz ?? null,
                     sampleRate: audio.sampleRate,
                     channels: audio.channels,
                     offsetSeconds: audio.startTime - video.startTime,
@@ -93,6 +106,7 @@ export async function detectMedia(file: string, options: MediaDetectionOptions) 
                 },
                 () =>
                   audioLevels(file, {
+                    ...bandpass,
                     fps,
                     offsetSeconds: audio.startTime - video.startTime,
                     audioStream,
@@ -120,6 +134,8 @@ export async function detectMedia(file: string, options: MediaDetectionOptions) 
       audioStream: audio?.index,
       sampleRate: audio?.sampleRate,
       channels: audio?.channels,
+      audioHighpassHz: options.audioHighpassHz,
+      audioLowpassHz: options.audioLowpassHz,
       audioOffsetSeconds: audio === undefined ? undefined : audio.startTime - video.startTime,
     },
   };

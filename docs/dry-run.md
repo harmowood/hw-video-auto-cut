@@ -10,6 +10,8 @@ node dist/cli/index.js recording.mp4 --dry-run --mode auto --motion-threshold 0.
 
 This is a working single-file analysis command. **0.02/0.04 are examples, not calibrated recommended defaults**: both thresholds must be supplied explicitly until real-recording validation (#4, #16). `auto` is the default mode. JSON schema version 1 is printed to stdout; selected mode and warnings go to stderr. Redirect stdout to a separate report path if desired, taking care not to overwrite the input with shell redirection. The CLI itself writes no video or report file. Default caching may write level entries; `--no-cache` bypasses those writes as well as reads.
 
+Optional audio-analysis highpass/lowpass cutoffs are documented in [audio-bandpass.md](audio-bandpass.md). They do not filter output audio.
+
 Supported options:
 
 - `--mode motion|audio|combined|auto`; explicit `--motion-threshold`, `--audio-threshold` accept fractions, percentages, or dB via the existing parser (`--audio-threshold=-28dB` for a negative value).
@@ -32,6 +34,8 @@ node dist/cli/index.js recording.mp4 --dry-run --mode auto --motion-threshold 0.
 ```
 
 単一ファイルを解析する、実装済みのコマンドです。**0.02/0.04 は例で、調整済みの推奨既定値ではありません**。実録画検証(#4、#16)までは両閾値の明示指定が必要です。モードの既定は `auto` です。スキーマ版1のJSONを標準出力へ、選択モードと警告を標準エラーへ出します。必要なら標準出力を別のレポートパスへリダイレクトできますが、シェルのリダイレクトで入力を上書きしないよう注意してください。CLI自体は動画・レポートファイルを書きません。既定のキャッシュはレベルを保存しますが、`--no-cache` で読み書きとも省きます。
+
+任意の音声解析highpass/lowpassは [audio-bandpass.md](audio-bandpass.md) を参照してください。出力音声をフィルターするものではありません。
 
 対応オプション:
 

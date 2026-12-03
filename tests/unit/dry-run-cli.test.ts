@@ -70,6 +70,20 @@ describe('dry-run arguments', () => {
     expect(() => parseDryRunArguments([...base, ...extra])).toThrow(UsageError);
   });
 
+  it('parses optional audio cutoffs and rejects malformed/reversed bands', () => {
+    expect(
+      parseDryRunArguments([...base, '--audio-highpass', '300', '--audio-lowpass', '3000']),
+    ).toMatchObject({ audioHighpassHz: 300, audioLowpassHz: 3000 });
+    for (const extra of [
+      ['--audio-highpass', '0'],
+      ['--audio-highpass', 'NaN'],
+      ['--audio-lowpass', ' '],
+      ['--audio-highpass', '4000', '--audio-lowpass', '3000'],
+    ]) {
+      expect(() => parseDryRunArguments([...base, ...extra])).toThrow(UsageError);
+    }
+  });
+
   it('requires thresholds, one file and dry-run', () => {
     for (const args of [
       ['file.mp4', '--dry-run'],

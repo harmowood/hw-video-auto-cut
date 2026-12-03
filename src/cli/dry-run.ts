@@ -29,6 +29,8 @@ export interface DryRunRequest {
   readonly ffmpeg: string;
   readonly ffprobe: string;
   readonly noCache: boolean;
+  readonly audioHighpassHz?: number;
+  readonly audioLowpassHz?: number;
 }
 
 /** Strict parsing before touching media or external tools. */
@@ -49,6 +51,8 @@ export function parseDryRunArguments(args: string[]): DryRunRequest {
         'min-cut': { type: 'string' },
         'min-clip': { type: 'string' },
         'audio-stream': { type: 'string' },
+        'audio-highpass': { type: 'string' },
+        'audio-lowpass': { type: 'string' },
         region: { type: 'string' },
         width: { type: 'string' },
         blur: { type: 'string' },
@@ -102,8 +106,25 @@ export function parseDryRunArguments(args: string[]): DryRunRequest {
       throw new Error('Invalid blur');
     if (values.ffmpeg === '' || values.ffprobe === '')
       throw new Error('Executable paths cannot be empty');
+    const cutoff = (text: string | undefined): number | undefined => {
+      if (text === undefined) return undefined;
+      const value = Number(text);
+      if (text.trim() === '' || !Number.isFinite(value) || value <= 0)
+        throw new Error('Audio cutoff must be a positive number in Hz');
+      return value;
+    };
+    const audioHighpassHz = cutoff(values['audio-highpass']);
+    const audioLowpassHz = cutoff(values['audio-lowpass']);
+    if (
+      audioHighpassHz !== undefined &&
+      audioLowpassHz !== undefined &&
+      audioHighpassHz >= audioLowpassHz
+    )
+      throw new Error('Audio highpass cutoff must be below lowpass cutoff');
     return {
       file,
+      ...(audioHighpassHz === undefined ? {} : { audioHighpassHz }),
+      ...(audioLowpassHz === undefined ? {} : { audioLowpassHz }),
       mode: mode as DetectionMode,
       motionThreshold: parseThreshold(values['motion-threshold']),
       audioThreshold: parseThreshold(values['audio-threshold']),
@@ -137,6 +158,8 @@ export async function analyzeDryRun(request: DryRunRequest, version: string): Pr
   const timebase = makeSaneTimebase(video.avgFrameRate);
   const fps = rationalToFloat(timebase);
   const result = await detectMedia(path, {
+    ...(request.audioHighpassHz === undefined ? {} : { audioHighpassHz: request.audioHighpassHz }),
+    ...(request.audioLowpassHz === undefined ? {} : { audioLowpassHz: request.audioLowpassHz }),
     mode: request.mode,
     motionThreshold: request.motionThreshold,
     audioThreshold: request.audioThreshold,
