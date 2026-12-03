@@ -1,0 +1,289 @@
+import { mkdtemp, readdir, readFile, lstat, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { audioLevels } from '../../src/adapters/ffmpeg-audio.js';
+import { renderVideo } from '../../src/render/render.js';
+import { probeMedia } from '../../src/adapters/ffprobe.js';
+import { generateFixtures } from '../helpers/fixtures.js';
+import { FFMPEG, FFPROBE, run } from '../helpers/exec.js';
+
+const options = {
+  ffmpeg: FFMPEG,
+  ffprobe: FFPROBE,
+  totalFrames: 120,
+  timebase: { num: 30, den: 1 },
+};
+const kept = [
+  { start: 0, end: 30 },
+  { start: 90, end: 120 },
+];
+
+describe('safe video rendering', () => {
+  let directory = '';
+  const file = (name: string) => join(directory, name);
+  beforeAll(async () => {
+    directory = await mkdtemp(join(tmpdir(), 'hwvac 書き出し '));
+    await generateFixtures(directory);
+  }, 120_000);
+  afterAll(async () => {
+    if (directory) await rm(directory, { recursive: true, force: true });
+  });
+  const clean = async () => {
+    expect((await readdir(directory)).filter((name) => name.startsWith('.hwvac-'))).toEqual([]);
+  };
+
+  it('cuts and joins video/audio, preserving dimensions, fps and source bytes', async () => {
+    const source = file('tone-bursts.mp4');
+    const before = await readFile(source);
+    const output = file('日本語 result.mp4');
+    const result = await renderVideo(source, output, kept, options);
+    expect(result.keptFrames).toBe(60);
+    expect(result.allKept).toBe(false);
+    const info = await probeMedia(output, FFPROBE);
+    expect(info.videos[0]).toMatchObject({
+      width: 320,
+      height: 180,
+      codec: 'h264',
+      avgFrameRate: { num: 30, den: 1 },
+    });
+    expect(info.audios[0]?.codec).toBe('aac');
+    expect(info.durationSeconds).toBeCloseTo(2, 1);
+    expect(await readFile(source)).toEqual(before);
+    await clean();
+  });
+
+  it('handles video without audio and re-encodes all-kept input explicitly', async () => {
+    const output = file('all-kept.mp4');
+    const result = await renderVideo(
+      file('no-audio.mp4'),
+      output,
+      [{ start: 0, end: 120 }],
+      options,
+    );
+    expect(result.allKept).toBe(true);
+    expect((await probeMedia(output, FFPROBE)).audios).toEqual([]);
+    await clean();
+  });
+
+  it('refuses an empty cut, input overwrite and existing output', async () => {
+    const source = file('no-audio.mp4');
+    const before = await readFile(source);
+    await expect(renderVideo(source, file('empty.mp4'), [], options)).rejects.toThrow(
+      'No kept intervals',
+    );
+    await expect(renderVideo(source, source, kept, options)).rejects.toThrow('input');
+    const output = file('existing.mp4');
+    await writeFile(output, 'keep me');
+    await expect(renderVideo(source, output, kept, options)).rejects.toThrow('exists');
+    expect(await readFile(output, 'utf8')).toBe('keep me');
+    expect(await readFile(source)).toEqual(before);
+    expect(await readdir(directory)).not.toContain('empty.mp4');
+    await clean();
+  });
+
+  it('cleans temporary files after encoder startup failure', async () => {
+    const output = file('failed.mp4');
+    await expect(
+      renderVideo(file('no-audio.mp4'), output, kept, {
+        ...options,
+        ffmpeg: file('missing-ffmpeg'),
+      }),
+    ).rejects.toThrow();
+    expect(await readdir(directory)).not.toContain('failed.mp4');
+    await clean();
+  });
+
+  it('refuses VFR, wrong frame counts and missing audio selections', async () => {
+    await expect(renderVideo(file('vfr.mp4'), file('vfr-out.mp4'), kept, options)).rejects.toThrow(
+      'Variable frame rate',
+    );
+    await expect(
+      renderVideo(file('no-audio.mp4'), file('length.mp4'), kept, { ...options, totalFrames: 119 }),
+    ).rejects.toThrow('length');
+    await expect(
+      renderVideo(file('no-audio.mp4'), file('track.mp4'), kept, { ...options, audioStream: 2 }),
+    ).rejects.toThrow('audio stream');
+    await clean();
+  });
+
+  it('refuses HDR metadata even on 8-bit pixels', async () => {
+    const path = file('hdr.mp4');
+    await run(FFMPEG, [
+      '-v',
+      'error',
+      '-i',
+      file('no-audio.mp4'),
+      '-c:v',
+      'libx264',
+      '-preset',
+      'ultrafast',
+      '-x264-params',
+      'colorprim=bt2020:transfer=smpte2084:colormatrix=bt2020nc',
+      path,
+    ]);
+    expect((await probeMedia(path, FFPROBE)).videos[0]?.colorTransfer).toBe('smpte2084');
+    await expect(renderVideo(path, file('hdr-out.mp4'), kept, options)).rejects.toThrow('SDR');
+    await clean();
+  });
+
+  it('publishes exactly one winner when two encoders target the same output', async () => {
+    const output = file('raced.mp4');
+    const results = await Promise.allSettled([
+      renderVideo(file('no-audio.mp4'), output, kept, options),
+      renderVideo(file('no-audio.mp4'), output, kept, options),
+    ]);
+    expect(results.filter((v) => v.status === 'fulfilled')).toHaveLength(1);
+    expect(results.filter((v) => v.status === 'rejected')).toHaveLength(1);
+    expect((await probeMedia(output, FFPROBE)).videos[0]?.codec).toBe('h264');
+    await clean();
+  });
+
+  it('preserves delayed audio synchronization in the selected interval', async () => {
+    const source = file('delayed.mkv');
+    await run(FFMPEG, [
+      '-v',
+      'error',
+      '-i',
+      file('tone-bursts.mp4'),
+      '-itsoffset',
+      '0.5',
+      '-i',
+      file('tone-bursts.mp4'),
+      '-map',
+      '0:v',
+      '-map',
+      '1:a',
+      '-c',
+      'copy',
+      source,
+    ]);
+    const output = file('delayed-out.mp4');
+    await renderVideo(source, output, [{ start: 0, end: 30 }], { ...options, fadeSeconds: 0 });
+    const audio = (await probeMedia(output, FFPROBE)).audios[0];
+    if (audio === undefined) throw new Error('missing output audio');
+    const levels = await audioLevels(output, {
+      ffmpeg: FFMPEG,
+      sampleRate: audio.sampleRate,
+      channels: audio.channels,
+      fps: 30,
+    });
+    expect(levels.slice(2, 10).every((v) => v < 100)).toBe(true);
+    expect(levels.slice(20, 28).every((v) => v > 1000)).toBe(true);
+    await clean();
+  });
+
+  it('cleans the private output after cancellation during encoding', async () => {
+    const source = file('long.mp4');
+    await run(FFMPEG, [
+      '-v',
+      'error',
+      '-stream_loop',
+      '14',
+      '-i',
+      file('no-audio.mp4'),
+      '-c',
+      'copy',
+      source,
+    ]);
+    const output = file('cancelled.mp4');
+    const controller = new AbortController();
+    let abortAfterWriting = false;
+    const timer = setInterval(() => {
+      void readdir(directory)
+        .then(async (names) => {
+          for (const name of names.filter((v) => v.startsWith('.hwvac-'))) {
+            try {
+              await lstat(join(directory, name, 'output.mp4'));
+              abortAfterWriting = true;
+              controller.abort();
+            } catch {
+              /* the encoder has not opened its output yet */
+            }
+          }
+        })
+        .catch(() => undefined);
+    }, 3);
+    try {
+      await expect(
+        renderVideo(source, output, [{ start: 0, end: 1800 }], {
+          ...options,
+          totalFrames: 1800,
+          signal: controller.signal,
+        }),
+      ).rejects.toThrow();
+      expect(abortAfterWriting).toBe(true);
+    } finally {
+      clearInterval(timer);
+    }
+    expect(await readdir(directory)).not.toContain('cancelled.mp4');
+    await clean();
+  });
+
+  it('preserves NTSC frame rate and non-square pixel aspect ratio', async () => {
+    const ntsc = file('ntsc-cut.mp4');
+    await renderVideo(file('ntsc-2997.mp4'), ntsc, kept, {
+      ...options,
+      timebase: { num: 30000, den: 1001 },
+    });
+    expect((await probeMedia(ntsc, FFPROBE)).videos[0]?.avgFrameRate).toEqual({
+      num: 30000,
+      den: 1001,
+    });
+    await renderVideo(file('ntsc-2997.mp4'), file('ntsc-one-frame.mp4'), [{ start: 1, end: 2 }], {
+      ...options,
+      timebase: { num: 30000, den: 1001 },
+    });
+    const source = file('anamorphic.mp4');
+    await run(FFMPEG, [
+      '-v',
+      'error',
+      '-i',
+      file('no-audio.mp4'),
+      '-vf',
+      'setsar=4/3',
+      '-c:v',
+      'libx264',
+      source,
+    ]);
+    const output = file('anamorphic-cut.mp4');
+    await renderVideo(source, output, kept, options);
+    expect((await probeMedia(output, FFPROBE)).videos[0]?.sampleAspectRatio).toBe('4:3');
+    await clean();
+  });
+
+  it('exports only the explicitly selected audio track', async () => {
+    const output = file('selected-track.mp4');
+    const result = await renderVideo(file('multi-audio.mkv'), output, [{ start: 0, end: 60 }], {
+      ...options,
+      totalFrames: 60,
+      audioStream: 1,
+    });
+    expect(result.audioStream).toBe(1);
+    const audio = (await probeMedia(output, FFPROBE)).audios;
+    expect(audio).toHaveLength(1);
+    const first = audio[0];
+    if (first === undefined) throw new Error('no audio');
+    const levels = await audioLevels(output, {
+      ffmpeg: FFMPEG,
+      sampleRate: first.sampleRate,
+      channels: first.channels,
+      fps: 30,
+    });
+    expect(levels.slice(5, 55).every((v) => v > 1000)).toBe(true);
+    await clean();
+  });
+
+  it('honors cancellation before starting work', async () => {
+    const controller = new AbortController();
+    controller.abort();
+    await expect(
+      renderVideo(file('no-audio.mp4'), file('aborted.mp4'), kept, {
+        ...options,
+        signal: controller.signal,
+      }),
+    ).rejects.toThrow();
+    expect(await readdir(directory)).not.toContain('aborted.mp4');
+    await clean();
+  });
+});
