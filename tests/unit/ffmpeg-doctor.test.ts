@@ -5,7 +5,7 @@ const fixtures: Record<string, string> = {
   '-version': 'ffmpeg version n6.1.1 Copyright',
   '-encoders': ' V....D libx264 description\r\n A....D aac description',
   '-filters':
-    ' ... scale V->V\n TSC gblur V->V\n ... format V->V\n ... showinfo V->V\n ... crop V->V',
+    ' ... scale V->V\n TSC gblur V->V\n ... format V->V\n ... showinfo V->V\n ... crop V->V\n ... adelay A->A\n ... atrim A->A',
   full: '-fps_mode[:<stream_spec>]  set framerate mode',
 };
 
@@ -23,6 +23,16 @@ describe('FFmpeg dependency diagnosis', () => {
       problems: [],
     });
     expect(capture).toHaveBeenCalledWith('/path with spaces/ffmpeg', ['-version']);
+  });
+
+  it.each(['adelay', 'atrim'])('requires audio alignment filter %s', async (filter) => {
+    const capture = probe({
+      ...fixtures,
+      '-filters': (fixtures['-filters'] ?? '').replace(filter, 'unused'),
+    });
+    expect((await diagnoseTool('ffmpeg', 'ffmpeg', capture)).problems).toEqual([
+      `Missing filter ${filter}.`,
+    ]);
   });
 
   it('reports exact feature names rather than accepting descriptions or lookalikes', async () => {

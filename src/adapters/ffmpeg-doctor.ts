@@ -1,6 +1,6 @@
 import { runCapture } from './process.js';
 
-const REQUIRED_FILTERS = ['scale', 'gblur', 'format', 'showinfo', 'crop'];
+const REQUIRED_FILTERS = ['scale', 'gblur', 'format', 'showinfo', 'crop', 'adelay', 'atrim'];
 const REQUIRED_ENCODERS = ['libx264', 'aac'];
 
 export interface ToolDiagnosis {
