@@ -117,7 +117,9 @@ describe('detection cache wiring', () => {
       cache: { enabled: false },
       parallelAnalysis: true,
     }).catch(rejected);
-    await vi.waitFor(() => expect(audioLevels).toHaveBeenCalledOnce());
+    await vi.waitFor(() => {
+      expect(audioLevels).toHaveBeenCalledOnce();
+    });
     await new Promise<void>((resolve) => setImmediate(resolve));
     expect(rejected).not.toHaveBeenCalled();
     releaseAudio([]);
