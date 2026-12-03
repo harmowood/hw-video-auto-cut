@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { readFileSync } from 'node:fs';
+import { clearCache, defaultCacheDirectory } from '../adapters/level-cache.js';
 import { helpText } from '../core/version.js';
 
 function readVersion(): string {
@@ -15,6 +16,14 @@ if (args.includes('--version') || args.includes('-v')) {
   console.log(version);
 } else if (args.length === 0 || args.includes('--help') || args.includes('-h')) {
   console.log(helpText(version));
+} else if (args.length === 2 && args[0] === 'cache' && args[1] === 'clear') {
+  try {
+    const removed = await clearCache(defaultCacheDirectory());
+    console.log(`Removed ${String(removed)} cache entries.`);
+  } catch (error) {
+    console.error(`Cannot clear cache: ${error instanceof Error ? error.message : String(error)}`);
+    process.exitCode = 1;
+  }
 } else {
   console.error(`Unknown arguments: ${args.join(' ')}\nRun "hwvac --help".`);
   process.exitCode = 2;
