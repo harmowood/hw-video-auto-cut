@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { link, lstat, mkdtemp, realpath, rm } from 'node:fs/promises';
+import { link, lstat, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { probeMedia, probeVideoTiming } from '../adapters/ffprobe.js';
 import { runCapture } from '../adapters/process.js';
@@ -119,31 +119,45 @@ export async function renderVideo(
   const temporary = join(temporaryDirectory, 'output.mp4');
   const ffmpeg = options.ffmpeg ?? 'ffmpeg';
   try {
-    await encode(
-      ffmpeg,
-      [
-        '-v',
-        'error',
-        '-nostdin',
-        '-n',
-        '-i',
-        source,
-        '-filter_complex',
-        graph.graph,
-        '-map',
-        '[vout]',
-        ...(audio === undefined ? [] : ['-map', '[aout]', '-c:a', 'aac']),
-        ...encodingArgs,
-        '-r',
-        `${String(options.timebase.num)}/${String(options.timebase.den)}`,
-        '-fps_mode',
-        'cfr',
-        '-movflags',
-        '+faststart',
-        temporary,
-      ],
-      options.signal,
-    );
+    const graphFile = join(temporaryDirectory, 'filters.txt');
+    await writeFile(graphFile, graph.graph);
+    const encodeWithGraph = (graphOption: string) =>
+      encode(
+        ffmpeg,
+        [
+          '-v',
+          'error',
+          '-nostdin',
+          '-n',
+          '-i',
+          source,
+          graphOption,
+          graphFile,
+          '-map',
+          '[vout]',
+          ...(audio === undefined ? [] : ['-map', '[aout]', '-c:a', 'aac']),
+          ...encodingArgs,
+          '-r',
+          `${String(options.timebase.num)}/${String(options.timebase.den)}`,
+          '-fps_mode',
+          'cfr',
+          '-movflags',
+          '+faststart',
+          temporary,
+        ],
+        options.signal,
+      );
+    try {
+      await encodeWithGraph('-/filter_complex');
+    } catch (error) {
+      // Older FFmpeg releases support only the dedicated script option.
+      if (
+        !(error instanceof Error) ||
+        !error.message.includes("Unrecognized option '/filter_complex'")
+      )
+        throw error;
+      await encodeWithGraph('-filter_complex_script');
+    }
     options.signal?.throwIfAborted();
     const produced = await probeMedia(temporary, options.ffprobe);
     const outVideo = produced.videos[0];
