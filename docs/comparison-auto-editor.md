@@ -171,3 +171,9 @@ npm run test:integration
 ```
 
 `tests/integration/reference.test.ts` は、`HWVAC_REFERENCE` を設定しない限りスキップされる。ゴールデンファイルは `tests/golden/README.md` に説明がある。
+
+## Synthetic flicker baseline / 合成ちらつきの基準
+
+Run `npx vitest run --project integration tests/integration/flicker.test.ts` to generate a lossless clip with a moving pointer proxy, a blinking caret, a dashed selection proxy, and a broad screen change. At 320 pixels wide with blur disabled, each small change is detectable but below a 2% changed-pixel threshold. The broad change exceeds it. This is a synthetic baseline for proposals in #37. Real recordings, particularly typing and fine drawing, require separate evaluation before introducing a flicker filter.
+
+`npx vitest run --project integration tests/integration/flicker.test.ts` で、移動するポインターを模した図形、点滅するキャレット、点線の選択領域、大きな画面変化を含む可逆素材を生成します。幅320ピクセル・ぼかしなしの条件では、小さな変化も検出されますが変化画素率2%未満で、大きな変化は2%を超えます。これは #37 の比較を再現するための合成素材です。ちらつき除外の導入前に、文字入力や細かい描画を含む実録画で別途評価が必要です。
