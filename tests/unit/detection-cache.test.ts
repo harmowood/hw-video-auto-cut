@@ -80,6 +80,25 @@ describe('detection cache wiring', () => {
     },
   );
 
+  it('invalidates audio but reuses motion when analysis cutoffs change', async () => {
+    await detectMedia(file, { ...base, cache });
+    await detectMedia(file, { ...base, cache, audioHighpassHz: 300 });
+    await detectMedia(file, { ...base, cache, audioHighpassHz: 300, audioLowpassHz: 3000 });
+    await detectMedia(file, {
+      ...base,
+      cache,
+      audioHighpassHz: 300,
+      audioLowpassHz: 3000,
+      audioThreshold: 25,
+    });
+    expect(motionLevels).toHaveBeenCalledTimes(1);
+    expect(audioLevels).toHaveBeenCalledTimes(3);
+    expect(audioLevels).toHaveBeenLastCalledWith(
+      file,
+      expect.objectContaining({ highpassHz: 300, lowpassHz: 3000 }),
+    );
+  });
+
   it('keys selected audio tracks and alignment offsets separately', async () => {
     await detectMedia(file, { ...base, cache });
     await detectMedia(file, { ...base, cache, audioStream: 1 });
