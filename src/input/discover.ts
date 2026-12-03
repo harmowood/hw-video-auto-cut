@@ -111,7 +111,7 @@ export async function discoverInputs(
       return;
     }
     try {
-      const info = await lstat(path);
+      const info = await lstat(path, { bigint: true });
       if (!info.isFile()) return;
       const identity = `${String(info.dev)}:${String(info.ino)}`;
       if (identities.has(identity)) {
