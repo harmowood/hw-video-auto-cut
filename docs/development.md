@@ -125,3 +125,13 @@ Dev Container の定義は、まだ用意していない。上の手順が、そ
 - 試験素材はテスト時に FFmpeg で生成する(`tests/helpers/fixtures.ts`)。何もコミットしない。素材: 音声なし、無音の音声あり、動きとずらしたトーンの音声、音声 2 トラック、29.97 fps、可変フレームレート、右半分だけが動く動画(領域指定のテスト用)、0.2 秒の短い動画。多くは 0〜59 フレームが動くパターン、60〜119 フレームが静止画。結合テストは、空白と日本語を含むパスにも書き出す。
 - テスト用の環境変数: `HWVAC_FFMPEG` / `HWVAC_FFPROBE`(解析に使う FFmpeg)、`HWVAC_FIXTURE_FFMPEG`(試験素材の生成に使う FFmpeg。libx264 が必要。既定は `HWVAC_FFMPEG`)、`HWVAC_REFERENCE`(Auto-Editor 31.11.0 のバイナリのパス。`tests/integration/reference.test.ts` の完全一致の比較を有効にする。`docs/comparison-auto-editor.md` 参照)。
 - CI は Linux と Windows × Node 24・26 で同じ確認を行い(必須)、さらにパックした tarball をインストールして `hwvac --version` を実行する。macOS(Node 24 のみ)は、別の参考情報のジョブ `macos-latest / Node 24 (not required)` として実行する。macOS は対象だが、GitHub の macOS ランナーは確保できずにキャンセルされることが多いため、`CI` には含めず、必須のチェックにも追加しない。リリースの前に、その結果を確認する。手順は、ローカルのアクション `.github/actions/verify` で共有している。 **macOS のジョブは、ワークフローで一時的にコメントアウトしている(2026-11-30、メンテナーの依頼)。戻すときは、`check-macos` ジョブのコメントを外し、それに触れている文書も更新する。**
+
+## Standalone build / 単体実行ファイルのビルド
+
+Use Node.js 26.14.0 or a newer Node 26 release supporting `--build-sea`, run `npm ci`, then run `npm run build:standalone`. The build bundles the current CLI using esbuild, embeds it in the current Node executable, and checks the resulting executable with `--version` from a temporary directory. The result is written to `tmp/standalone/` for the build machine's OS and CPU. The npm package continues to ship its regular JavaScript entry point. FFmpeg and ffprobe remain external.
+
+Node.js 26.14.0 以降の `--build-sea` 対応版を使い、`npm ci` の後に `npm run build:standalone` を実行します。esbuildで現在のCLIをまとめ、Node実行ファイルに埋め込んだ後、一時ディレクトリから `--version` を実行して確認します。出力はビルド環境のOS・CPU向けに `tmp/standalone/` に作ります。npmの配布は引き続き通常のJavaScript版で、FFmpeg・ffprobeは外部ツールです。
+
+The smoke check has been verified on Linux x64. Windows and macOS builds, platform signing, notarization and release uploads remain #51 work.
+
+起動確認はLinux x64で実施済みです。Windows・macOSのビルド、各OS向けの署名・公証、リリースへのアップロードは #51 の残作業です。
