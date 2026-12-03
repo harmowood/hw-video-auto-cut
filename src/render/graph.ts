@@ -74,8 +74,9 @@ export function buildRenderGraph(
   const inputs = intervals
     .map((_, i) => `[v${String(i)}]${audio === undefined ? '' : `[a${String(i)}]`}`)
     .join('');
+  const videoClock = `,settb=${String(timebase.den)}/${String(timebase.num)},setpts=N`;
   parts.push(
-    `${inputs}concat=n=${String(n)}:v=1:a=${audio === undefined ? '0' : '1'}[vout]${audio === undefined ? '' : '[aout]'}`,
+    `${inputs}concat=n=${String(n)}:v=1:a=${audio === undefined ? '0' : '1'}${audio === undefined ? videoClock : ''}[vout]${audio === undefined ? '' : '[aout]'}`,
   );
   return {
     graph: parts.join(';'),

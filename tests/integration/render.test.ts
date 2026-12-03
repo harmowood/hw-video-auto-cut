@@ -339,6 +339,33 @@ describe('safe video rendering', () => {
     }
   });
 
+  it('renders a filter graph larger than the Windows command line limit', async () => {
+    const source = file('many-cuts.mkv');
+    const count = 450;
+    await run(FFMPEG, [
+      '-v',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      'color=s=16x16:r=30',
+      '-frames:v',
+      String(count * 3),
+      '-c:v',
+      'ffv1',
+      source,
+    ]);
+    const intervals = Array.from({ length: count }, (_, index) => ({
+      start: index * 3,
+      end: index * 3 + 2,
+    }));
+    const result = await renderVideo(source, file('many-cuts.mp4'), intervals, {
+      ...options,
+      totalFrames: count * 3,
+    });
+    expect(result.keptFrames).toBe(count * 2);
+  }, 60000);
+
   it('honors cancellation before starting work', async () => {
     const controller = new AbortController();
     controller.abort();
