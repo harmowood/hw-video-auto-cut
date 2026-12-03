@@ -274,6 +274,71 @@ describe('safe video rendering', () => {
     await clean();
   });
 
+  it('retains removed intervals as sampled footage and reports the output mapping', async () => {
+    const result = await renderVideo(file('no-audio.mp4'), file('fast.mp4'), kept, {
+      ...options,
+      removedSpeed: 8,
+    });
+    expect(result.outputFrames).toBe(68);
+    expect(result.speedSegments).toEqual([
+      { source: { start: 0, end: 30 }, output: { start: 0, end: 30 }, frameStep: 1 },
+      { source: { start: 30, end: 90 }, output: { start: 30, end: 38 }, frameStep: 8 },
+      { source: { start: 90, end: 120 }, output: { start: 38, end: 68 }, frameStep: 1 },
+    ]);
+    const allFast = await renderVideo(file('no-audio.mp4'), file('all-fast.mp4'), [], {
+      ...options,
+      removedSpeed: 8,
+    });
+    expect(allFast.outputFrames).toBe(15);
+    await expect(
+      renderVideo(file('tone-bursts.mp4'), file('fast-av.mp4'), kept, {
+        ...options,
+        removedSpeed: 8,
+      }),
+    ).rejects.toThrow('without audio');
+    await clean();
+  });
+
+  it('samples the expected source frames across both speed transitions', async () => {
+    const source = file('numbered.mkv');
+    const output = file('numbered-fast.mp4');
+    await run(FFMPEG, [
+      '-v',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      "nullsrc=s=32x32:r=30:d=4,geq=lum='16+mod(N*31,180)':cb=128:cr=128",
+      '-c:v',
+      'ffv1',
+      source,
+    ]);
+    await renderVideo(source, output, kept, { ...options, removedSpeed: 8 });
+    const stats = await run(FFMPEG, [
+      '-v',
+      'error',
+      '-i',
+      output,
+      '-vf',
+      'signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-',
+      '-f',
+      'null',
+      '-',
+    ]);
+    const luma = [...stats.matchAll(/lavfi\.signalstats\.YAVG=([\d.]+)/g)].map((match) =>
+      Number(match[1]),
+    );
+    const frames = [
+      ...Array.from({ length: 30 }, (_, i) => i),
+      ...Array.from({ length: 8 }, (_, i) => 30 + i * 8),
+      ...Array.from({ length: 30 }, (_, i) => 90 + i),
+    ];
+    expect(luma).toHaveLength(frames.length);
+    for (const [index, frame] of frames.entries()) {
+      expect(Math.abs((luma[index] ?? NaN) - (16 + ((frame * 31) % 180)))).toBeLessThanOrEqual(2);
+    }
+  });
+
   it('renders a filter graph larger than the Windows command line limit', async () => {
     const source = file('many-cuts.mkv');
     const count = 450;
