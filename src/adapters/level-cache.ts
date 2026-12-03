@@ -158,7 +158,7 @@ async function entries(directory: string): Promise<Entry[]> {
   }
   const found: Entry[] = [];
   for (const name of names) {
-    if (!name.endsWith(EXTENSION) && !name.endsWith('.tmp')) continue;
+    if (!/^[a-f0-9]{64}\.levels(?:\.\d+\.\d+\.tmp)?$/.test(name)) continue;
     const path = join(directory, name);
     try {
       const info = await stat(path);
