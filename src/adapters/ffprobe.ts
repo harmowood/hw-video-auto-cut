@@ -5,6 +5,9 @@ import { parseRational, type Rational } from '../core/timebase.js';
 import { runCapture } from './process.js';
 
 export interface VideoStreamInfo {
+  readonly codec?: string;
+  readonly colorTransfer?: string;
+  readonly sampleAspectRatio?: string;
   /** Index among the video streams (the `n` of `-map 0:v:n`). */
   readonly index: number;
   readonly avgFrameRate: Rational | undefined;
@@ -17,6 +20,7 @@ export interface VideoStreamInfo {
 }
 
 export interface AudioStreamInfo {
+  readonly codec?: string;
   /** Index among the audio streams (the `n` of `-map 0:a:n`). */
   readonly index: number;
   readonly sampleRate: number;
@@ -31,6 +35,9 @@ export interface MediaInfo {
 }
 
 interface ProbeStream {
+  codec_name?: string;
+  color_transfer?: string;
+  sample_aspect_ratio?: string;
   codec_type?: string;
   avg_frame_rate?: string;
   start_time?: string;
@@ -69,6 +76,11 @@ export async function probeMedia(file: string, ffprobe = 'ffprobe'): Promise<Med
     if (stream.codec_type === 'video') {
       videos.push({
         index: videos.length,
+        ...(stream.codec_name === undefined ? {} : { codec: stream.codec_name }),
+        ...(stream.color_transfer === undefined ? {} : { colorTransfer: stream.color_transfer }),
+        ...(stream.sample_aspect_ratio === undefined
+          ? {}
+          : { sampleAspectRatio: stream.sample_aspect_ratio }),
         avgFrameRate: parseRational(stream.avg_frame_rate ?? ''),
         startTime: numberOr(stream.start_time, 0),
         width: stream.width ?? 0,
@@ -78,6 +90,7 @@ export async function probeMedia(file: string, ffprobe = 'ffprobe'): Promise<Med
     } else if (stream.codec_type === 'audio') {
       audios.push({
         index: audios.length,
+        ...(stream.codec_name === undefined ? {} : { codec: stream.codec_name }),
         sampleRate: numberOr(stream.sample_rate, 0),
         channels: stream.channels ?? 0,
         startTime: numberOr(stream.start_time, 0),
@@ -92,12 +105,12 @@ export async function probeMedia(file: string, ffprobe = 'ffprobe'): Promise<Med
  * Timebase-frame extent of the selected video, using decoded timestamps rather than container
  * duration (which may include longer audio). Stream the output to keep memory bounded for long clips.
  */
-export async function probeVideoFrameCount(
+export async function probeVideoTiming(
   file: string,
   fps: number,
   startSeconds: number,
   ffprobe = 'ffprobe',
-): Promise<number> {
+): Promise<{ frameCount: number; constantFrameRate: boolean }> {
   const child = spawn(
     ffprobe,
     [
@@ -116,6 +129,8 @@ export async function probeVideoFrameCount(
   );
   const lines = createInterface({ input: child.stdout });
   let count = 0;
+  let decoded = 0;
+  let constantFrameRate = true;
   let invalid = false;
   let errorText = '';
   lines.on('line', (line) => {
@@ -126,6 +141,8 @@ export async function probeVideoFrameCount(
       invalid = true;
       return;
     }
+    if (Math.abs((timestamp - startSeconds) * fps - decoded) > 0.1) constantFrameRate = false;
+    decoded++;
     count = Math.max(count, roundHalfAwayFromZero((timestamp - startSeconds) * fps) + 1);
   });
   child.stderr.on('data', (chunk: Buffer) => {
@@ -139,5 +156,14 @@ export async function probeVideoFrameCount(
       else resolve();
     });
   });
-  return count;
+  return { frameCount: count, constantFrameRate };
+}
+
+export async function probeVideoFrameCount(
+  file: string,
+  fps: number,
+  startSeconds: number,
+  ffprobe = 'ffprobe',
+): Promise<number> {
+  return (await probeVideoTiming(file, fps, startSeconds, ffprobe)).frameCount;
 }
