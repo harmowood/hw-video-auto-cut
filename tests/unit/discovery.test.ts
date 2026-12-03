@@ -5,6 +5,7 @@ import {
   mkdtemp,
   readFile,
   readdir,
+  realpath,
   rm,
   symlink,
   writeFile,
@@ -21,7 +22,7 @@ const put = async (path: string): Promise<void> => {
   await writeFile(path, 'source bytes');
 };
 beforeEach(async () => {
-  work = await mkdtemp(join(tmpdir(), 'hwvac discovery '));
+  work = await realpath(await mkdtemp(join(tmpdir(), 'hwvac discovery ')));
   input = join(work, '入力 videos');
   await mkdir(input);
 });
