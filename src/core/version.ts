@@ -14,7 +14,7 @@ export function helpText(version: string): string {
     '',
     'Dry run:',
     '  hwvac <file> --dry-run --motion-threshold 0.02 --audio-threshold 0.04',
-    '  --mode motion|audio|combined|auto (default auto); --report json (stdout)',
+    '  --mode motion|audio|combined|auto (default auto); --report json|html (stdout)',
     '  --margin-before/--margin-after/--min-cut/--min-clip <seconds|ms|f>',
     '  --audio-stream <index>; --region <x,y,w,h fractions>; --width <pixels>; --blur <sigma>',
     '  --no-cache; --ffmpeg <path>; --ffprobe <path>',
