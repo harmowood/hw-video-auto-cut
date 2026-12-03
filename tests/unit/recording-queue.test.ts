@@ -47,7 +47,9 @@ it('checks completion, skips output trees and continues after a job failure', as
 it('recognizes its own output but reports pre-existing output collisions', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'hwvac queue '));
   const abort = new AbortController();
-  const timer = setTimeout(() => abort.abort(), 3000);
+  const timer = setTimeout(() => {
+    abort.abort();
+  }, 3000);
   try {
     const out = join(directory, 'auto-cut');
     await mkdir(out);
