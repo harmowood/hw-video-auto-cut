@@ -46,7 +46,7 @@ async function encode(executable: string, args: string[], signal?: AbortSignal):
   });
 }
 
-function videoEncodingArgs(hardware: RenderOptions['hardwareEncoding']): string[] {
+export function videoEncodingArgs(hardware: RenderOptions['hardwareEncoding']): string[] {
   if (hardware === undefined)
     return ['-c:v', 'libx264', '-preset', 'fast', '-crf', '18', '-pix_fmt', 'yuv420p'];
   if (!hardwareEncoders.includes(hardware.encoder))
