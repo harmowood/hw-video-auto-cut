@@ -5,6 +5,7 @@ import { probeMedia, probeVideoTiming } from '../adapters/ffprobe.js';
 import { runCapture } from '../adapters/process.js';
 import type { Interval } from '../core/intervals.js';
 import type { Rational } from '../core/timebase.js';
+import { buildFastForwardGraph } from './fast-forward.js';
 import { buildRenderGraph } from './graph.js';
 
 export interface RenderOptions {
@@ -15,6 +16,8 @@ export interface RenderOptions {
   readonly audioStream?: number;
   readonly fadeSeconds?: number;
   readonly signal?: AbortSignal;
+  /** Sample removed intervals of a video without audio at this integer speed. */
+  readonly removedSpeed?: number;
 }
 
 async function encode(executable: string, args: string[], signal?: AbortSignal): Promise<void> {
@@ -85,19 +88,32 @@ export async function renderVideo(
   const audio = media.audios[audioIndex];
   if (options.audioStream !== undefined && audio === undefined)
     throw new Error('Selected audio stream does not exist');
-  const graph = buildRenderGraph(intervals, options.timebase, {
-    totalFrames: options.totalFrames,
-    ...(options.fadeSeconds === undefined ? {} : { fadeSeconds: options.fadeSeconds }),
-    ...(audio === undefined
-      ? {}
-      : {
-          audio: {
-            index: audioIndex,
-            offsetSeconds: audio.startTime - video.startTime,
-            sampleRate: audio.sampleRate,
-          },
-        }),
-  });
+  if (options.removedSpeed !== undefined && media.audios.length > 0)
+    throw new Error('Fast-forward currently requires a video without audio tracks');
+  const fastForward =
+    options.removedSpeed === undefined
+      ? undefined
+      : buildFastForwardGraph(
+          intervals,
+          options.totalFrames,
+          options.timebase,
+          options.removedSpeed,
+        );
+  const graph =
+    fastForward ??
+    buildRenderGraph(intervals, options.timebase, {
+      totalFrames: options.totalFrames,
+      ...(options.fadeSeconds === undefined ? {} : { fadeSeconds: options.fadeSeconds }),
+      ...(audio === undefined
+        ? {}
+        : {
+            audio: {
+              index: audioIndex,
+              offsetSeconds: audio.startTime - video.startTime,
+              sampleRate: audio.sampleRate,
+            },
+          }),
+    });
   options.signal?.throwIfAborted();
   const temporaryDirectory = await mkdtemp(join(outputParent, '.hwvac-'));
   const temporary = join(temporaryDirectory, 'output.mp4');
@@ -150,7 +166,9 @@ export async function renderVideo(
     )
       throw new Error('Output stream validation failed');
     const outTiming = await probeVideoTiming(temporary, fps, outVideo.startTime, options.ffprobe);
-    if (!outTiming.constantFrameRate || outTiming.frameCount !== graph.keptFrames)
+    const keptFrames = intervals.reduce((sum, interval) => sum + interval.end - interval.start, 0);
+    const outputFrames = fastForward?.outputFrames ?? keptFrames;
+    if (!outTiming.constantFrameRate || outTiming.frameCount !== outputFrames)
       throw new Error('Output frame count validation failed');
     // Decode the completed file before publishing, including the selected audio.
     await runCapture(ffmpeg, ['-v', 'error', '-xerror', '-i', temporary, '-f', 'null', '-']);
@@ -165,9 +183,11 @@ export async function renderVideo(
     await link(temporary, target);
     return {
       output: target,
-      keptFrames: graph.keptFrames,
+      keptFrames,
+      outputFrames,
+      ...(fastForward === undefined ? {} : { speedSegments: fastForward.segments }),
       audioStream: audio?.index,
-      allKept: graph.keptFrames === options.totalFrames,
+      allKept: keptFrames === options.totalFrames,
     };
   } finally {
     await rm(temporaryDirectory, { recursive: true, force: true });
