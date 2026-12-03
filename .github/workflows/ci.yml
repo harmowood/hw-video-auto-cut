@@ -83,6 +83,9 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: npm
       - uses: ./.github/actions/verify
+      - name: Build and smoke-test standalone executable
+        if: matrix.node == 26
+        run: npm run build:standalone
 
   # TEMPORARILY DISABLED (2026-11-30, maintainer's request): the macOS job is commented out so
   # that no macOS runner is used. To re-enable it, remove the leading `# ` from the lines of this
