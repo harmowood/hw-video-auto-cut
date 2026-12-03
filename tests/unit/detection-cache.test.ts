@@ -103,6 +103,28 @@ describe('detection cache wiring', () => {
     expect(parallel).toEqual(serial);
   });
 
+  it('waits for audio to finish before reporting a motion failure', async () => {
+    const error = new Error('motion decoder failed');
+    let releaseAudio!: (levels: number[]) => void;
+    const pending = new Promise<number[]>((resolve) => {
+      releaseAudio = resolve;
+    });
+    vi.mocked(audioLevels).mockReturnValueOnce(pending);
+    vi.mocked(motionLevels).mockRejectedValueOnce(error);
+    const rejected = vi.fn();
+    const result = detectMedia(file, {
+      ...base,
+      cache: { enabled: false },
+      parallelAnalysis: true,
+    }).catch(rejected);
+    await vi.waitFor(() => expect(audioLevels).toHaveBeenCalledOnce());
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(rejected).not.toHaveBeenCalled();
+    releaseAudio([]);
+    await result;
+    expect(rejected).toHaveBeenCalledWith(error);
+  });
+
   it('keys selected audio tracks and alignment offsets separately', async () => {
     await detectMedia(file, { ...base, cache });
     await detectMedia(file, { ...base, cache, audioStream: 1 });
