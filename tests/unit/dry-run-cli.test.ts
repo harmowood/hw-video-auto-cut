@@ -70,6 +70,21 @@ describe('dry-run arguments', () => {
     expect(() => parseDryRunArguments([...base, ...extra])).toThrow(UsageError);
   });
 
+  it('accepts repeated keep/cut options but still rejects malformed ranges', () => {
+    const result = parseDryRunArguments([
+      ...base,
+      '--keep',
+      '1-2',
+      '--keep',
+      '3f-4f',
+      '--cut',
+      '0-1',
+    ]);
+    expect(result.keep).toHaveLength(2);
+    expect(result.cut).toHaveLength(1);
+    expect(() => parseDryRunArguments([...base, '--keep', 'broken'])).toThrow(UsageError);
+  });
+
   it('requires thresholds, one file and dry-run', () => {
     for (const args of [
       ['file.mp4', '--dry-run'],

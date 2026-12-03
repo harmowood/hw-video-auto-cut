@@ -71,6 +71,49 @@ describe('dry-run analysis and native reports', () => {
     expect(report.warnings.map((v) => v.code)).toContain('all-removed');
   });
 
+  it('preserves a manual single frame after smoothing and rebuilds report mappings', async () => {
+    const report = await analyzeDryRun(
+      request('half-moving.mp4', [
+        '--mode',
+        'motion',
+        '--region',
+        '0,0,0.5,1',
+        '--min-clip',
+        '1s',
+        '--keep',
+        '1f-2f',
+      ]),
+      '0.0.0',
+    );
+    expect(
+      report.kept.map((v) => [
+        v.start_frame,
+        v.end_frame,
+        v.output_start_frame,
+        v.output_end_frame,
+      ]),
+    ).toEqual([[1, 2, 0, 1]]);
+    expect(report.summary.kept_frames).toBe(1);
+    expect(report.status).toBe('ok');
+    expect(report.warnings.map((v) => v.code)).toContain('manual-overrides-applied');
+    expect(report.settings.manual_keep_frames).toBe('[{"start":1,"end":2}]');
+  });
+
+  it('supports full manual cut and rejects conflicts and out-of-range requests', async () => {
+    const report = await analyzeDryRun(
+      request('no-audio.mp4', ['--mode', 'motion', '--cut', '0-4']),
+      '0.0.0',
+    );
+    expect(report.status).toBe('all_removed');
+    expect(report.kept).toEqual([]);
+    await expect(
+      analyzeDryRun(request('tiny.mp4', ['--keep', '0f-2f', '--cut', '1f-3f']), '0.0.0'),
+    ).rejects.toThrow('overlap');
+    await expect(analyzeDryRun(request('tiny.mp4', ['--keep', '0-1']), '0.0.0')).rejects.toThrow(
+      'past',
+    );
+  });
+
   it('converts durations using the NTSC timebase', async () => {
     const report = await analyzeDryRun(
       request('ntsc-2997.mp4', ['--mode', 'motion', '--margin-after', '0.2s']),
