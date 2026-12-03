@@ -1,3 +1,10 @@
+import {
+  applyManualOverrides,
+  parseManualRange,
+  resolveManualRanges,
+  type ManualRange,
+} from '../core/manual.js';
+import { maskToIntervals } from '../core/intervals.js';
 import { lstat } from 'node:fs/promises';
 import { extname, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -29,6 +36,8 @@ export interface DryRunRequest {
   readonly ffmpeg: string;
   readonly ffprobe: string;
   readonly noCache: boolean;
+  readonly keep?: readonly ManualRange[];
+  readonly cut?: readonly ManualRange[];
 }
 
 /** Strict parsing before touching media or external tools. */
@@ -40,6 +49,8 @@ export function parseDryRunArguments(args: string[]): DryRunRequest {
       tokens: true,
       options: {
         'dry-run': { type: 'boolean' },
+        keep: { type: 'string', multiple: true },
+        cut: { type: 'string', multiple: true },
         'no-cache': { type: 'boolean' },
         mode: { type: 'string' },
         'motion-threshold': { type: 'string' },
@@ -60,7 +71,8 @@ export function parseDryRunArguments(args: string[]): DryRunRequest {
     const seen = new Set<string>();
     for (const token of tokens) {
       if (token.kind !== 'option') continue;
-      if (seen.has(token.name)) throw new Error(`Duplicate option --${token.name}`);
+      if (seen.has(token.name) && token.name !== 'keep' && token.name !== 'cut')
+        throw new Error(`Duplicate option --${token.name}`);
       seen.add(token.name);
     }
     const file = positionals[0];
@@ -104,6 +116,8 @@ export function parseDryRunArguments(args: string[]): DryRunRequest {
       throw new Error('Executable paths cannot be empty');
     return {
       file,
+      keep: (values.keep ?? []).map(parseManualRange),
+      cut: (values.cut ?? []).map(parseManualRange),
       mode: mode as DetectionMode,
       motionThreshold: parseThreshold(values['motion-threshold']),
       audioThreshold: parseThreshold(values['audio-threshold']),
@@ -161,6 +175,9 @@ export async function analyzeDryRun(request: DryRunRequest, version: string): Pr
     result.timebase.den !== timebase.den
   )
     throw new Error('Input changed during analysis');
+  const keep = resolveManualRanges(request.keep ?? [], result.timebase, result.frameCount);
+  const cut = resolveManualRanges(request.cut ?? [], result.timebase, result.frameCount);
+  const manualMask = applyManualOverrides(result.mask, keep, cut);
   const settings: Record<string, SettingValue> = {
     motion_threshold_unorm16: result.settings.motionThreshold,
     audio_threshold_unorm16: result.settings.audioThreshold,
@@ -170,6 +187,9 @@ export async function analyzeDryRun(request: DryRunRequest, version: string): Pr
     min_clip_frames: result.settings.minClip,
     audio_state: result.audioState,
     cache_enabled: !request.noCache,
+    manual_keep_frames: JSON.stringify(keep),
+    manual_cut_frames: JSON.stringify(cut),
+    manual_override_order: 'after-margin-and-smoothing; conflicting-manual-ranges-rejected',
     ffmpeg_version: (await runCapture(request.ffmpeg, ['-version'])).split(/\r?\n/)[0] ?? '',
     ffprobe_version: (await runCapture(request.ffprobe, ['-version'])).split(/\r?\n/)[0] ?? '',
   };
@@ -185,8 +205,19 @@ export async function analyzeDryRun(request: DryRunRequest, version: string): Pr
     timebase: result.timebase,
     mode: { requested: result.requestedMode, used: result.effectiveMode },
     settings,
-    kept: result.kept,
-    warnings: result.warnings,
+    kept: maskToIntervals(manualMask),
+    warnings: [
+      ...result.warnings,
+      ...(keep.length + cut.length === 0
+        ? []
+        : [
+            {
+              code: 'manual-overrides-applied',
+              message:
+                'Manual source-frame ranges were applied after automatic margin and smoothing.',
+            },
+          ]),
+    ],
   });
 }
 
