@@ -12,7 +12,7 @@ describe('render graph', () => {
     const result = buildRenderGraph(intervals, tb, { totalFrames: 120 });
     expect(result.keptFrames).toBe(60);
     expect(result.graph).toContain('trim=start_frame=90:end_frame=120,setpts=PTS-STARTPTS');
-    expect(result.graph).toContain('concat=n=2:v=1:a=0[vout]');
+    expect(result.graph).toContain('concat=n=2:v=1:a=0,settb=1/30,setpts=N[vout]');
     expect(result.graph).not.toContain('aout');
   });
 

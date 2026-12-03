@@ -105,38 +105,50 @@ export async function renderVideo(
   try {
     const graphFile = join(temporaryDirectory, 'filters.txt');
     await writeFile(graphFile, graph.graph);
-    await encode(
-      ffmpeg,
-      [
-        '-v',
-        'error',
-        '-nostdin',
-        '-n',
-        '-i',
-        source,
-        '-filter_complex_script',
-        graphFile,
-        '-map',
-        '[vout]',
-        ...(audio === undefined ? [] : ['-map', '[aout]', '-c:a', 'aac']),
-        '-c:v',
-        'libx264',
-        '-preset',
-        'fast',
-        '-crf',
-        '18',
-        '-pix_fmt',
-        'yuv420p',
-        '-r',
-        `${String(options.timebase.num)}/${String(options.timebase.den)}`,
-        '-fps_mode',
-        'cfr',
-        '-movflags',
-        '+faststart',
-        temporary,
-      ],
-      options.signal,
-    );
+    const encodeWithGraph = (graphOption: string) =>
+      encode(
+        ffmpeg,
+        [
+          '-v',
+          'error',
+          '-nostdin',
+          '-n',
+          '-i',
+          source,
+          graphOption,
+          graphFile,
+          '-map',
+          '[vout]',
+          ...(audio === undefined ? [] : ['-map', '[aout]', '-c:a', 'aac']),
+          '-c:v',
+          'libx264',
+          '-preset',
+          'fast',
+          '-crf',
+          '18',
+          '-pix_fmt',
+          'yuv420p',
+          '-r',
+          `${String(options.timebase.num)}/${String(options.timebase.den)}`,
+          '-fps_mode',
+          'cfr',
+          '-movflags',
+          '+faststart',
+          temporary,
+        ],
+        options.signal,
+      );
+    try {
+      await encodeWithGraph('-/filter_complex');
+    } catch (error) {
+      // Older FFmpeg releases support only the dedicated script option.
+      if (
+        !(error instanceof Error) ||
+        !error.message.includes("Unrecognized option '/filter_complex'")
+      )
+        throw error;
+      await encodeWithGraph('-filter_complex_script');
+    }
     options.signal?.throwIfAborted();
     const produced = await probeMedia(temporary, options.ffprobe);
     const outVideo = produced.videos[0];
