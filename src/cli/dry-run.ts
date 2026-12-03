@@ -1,3 +1,4 @@
+import { dryRunDefaults, readDryRunConfig, type DryRunDefaults } from './dry-run-config.js';
 import { lstat } from 'node:fs/promises';
 import { extname, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -29,40 +30,49 @@ export interface DryRunRequest {
   readonly ffmpeg: string;
   readonly ffprobe: string;
   readonly noCache: boolean;
+  readonly profile?: string;
+}
+
+function parseDryRunOptions(args: string[]) {
+  const { values, positionals, tokens } = parseArgs({
+    args,
+    allowPositionals: true,
+    tokens: true,
+    options: {
+      'dry-run': { type: 'boolean' },
+      'no-cache': { type: 'boolean' },
+      config: { type: 'string' },
+      profile: { type: 'string' },
+      mode: { type: 'string' },
+      'motion-threshold': { type: 'string' },
+      'audio-threshold': { type: 'string' },
+      'margin-before': { type: 'string' },
+      'margin-after': { type: 'string' },
+      'min-cut': { type: 'string' },
+      'min-clip': { type: 'string' },
+      'audio-stream': { type: 'string' },
+      region: { type: 'string' },
+      width: { type: 'string' },
+      blur: { type: 'string' },
+      ffmpeg: { type: 'string' },
+      ffprobe: { type: 'string' },
+      report: { type: 'string' },
+    },
+  });
+  const seen = new Set<string>();
+  for (const token of tokens) {
+    if (token.kind !== 'option') continue;
+    if (seen.has(token.name)) throw new Error(`Duplicate option --${token.name}`);
+    seen.add(token.name);
+  }
+  return { values, positionals };
 }
 
 /** Strict parsing before touching media or external tools. */
-export function parseDryRunArguments(args: string[]): DryRunRequest {
+export function parseDryRunArguments(args: string[], defaults: DryRunDefaults = {}): DryRunRequest {
   try {
-    const { values, positionals, tokens } = parseArgs({
-      args,
-      allowPositionals: true,
-      tokens: true,
-      options: {
-        'dry-run': { type: 'boolean' },
-        'no-cache': { type: 'boolean' },
-        mode: { type: 'string' },
-        'motion-threshold': { type: 'string' },
-        'audio-threshold': { type: 'string' },
-        'margin-before': { type: 'string' },
-        'margin-after': { type: 'string' },
-        'min-cut': { type: 'string' },
-        'min-clip': { type: 'string' },
-        'audio-stream': { type: 'string' },
-        region: { type: 'string' },
-        width: { type: 'string' },
-        blur: { type: 'string' },
-        ffmpeg: { type: 'string' },
-        ffprobe: { type: 'string' },
-        report: { type: 'string' },
-      },
-    });
-    const seen = new Set<string>();
-    for (const token of tokens) {
-      if (token.kind !== 'option') continue;
-      if (seen.has(token.name)) throw new Error(`Duplicate option --${token.name}`);
-      seen.add(token.name);
-    }
+    const { values: explicit, positionals } = parseDryRunOptions(args);
+    const values = { ...dryRunDefaults(explicit.profile, defaults), ...explicit };
     const file = positionals[0];
     if (positionals.length !== 1 || file === undefined || file === '')
       throw new Error('Specify exactly one input file');
@@ -104,6 +114,7 @@ export function parseDryRunArguments(args: string[]): DryRunRequest {
       throw new Error('Executable paths cannot be empty');
     return {
       file,
+      ...(values.profile === undefined ? {} : { profile: values.profile }),
       mode: mode as DetectionMode,
       motionThreshold: parseThreshold(values['motion-threshold']),
       audioThreshold: parseThreshold(values['audio-threshold']),
@@ -170,6 +181,7 @@ export async function analyzeDryRun(request: DryRunRequest, version: string): Pr
     min_clip_frames: result.settings.minClip,
     audio_state: result.audioState,
     cache_enabled: !request.noCache,
+    ...(request.profile === undefined ? {} : { profile: request.profile }),
     ffmpeg_version: (await runCapture(request.ffmpeg, ['-version'])).split(/\r?\n/)[0] ?? '',
     ffprobe_version: (await runCapture(request.ffprobe, ['-version'])).split(/\r?\n/)[0] ?? '',
   };
@@ -203,7 +215,16 @@ export async function runDryRunCli(
   analyze: typeof analyzeDryRun = analyzeDryRun,
 ): Promise<number> {
   try {
-    const request = parseDryRunArguments(args);
+    let request: DryRunRequest;
+    try {
+      const config = parseDryRunOptions(args).values.config;
+      request = parseDryRunArguments(
+        args,
+        config === undefined ? {} : await readDryRunConfig(config),
+      );
+    } catch (error) {
+      throw new UsageError(error instanceof Error ? error.message : String(error));
+    }
     const report = await analyze(request, version);
     io.stderr(`Mode: ${report.mode.requested} -> ${report.mode.used}\n`);
     for (const warning of report.warnings) io.stderr(`[${warning.code}] ${warning.message}\n`);
