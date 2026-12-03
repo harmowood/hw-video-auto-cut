@@ -27,3 +27,9 @@ Refs #6。`src/input/discover.ts` の `discoverInputs(input, options)` は、`jo
 - 個別の失敗で他の有効なジョブを捨てません。コードは `input`・`unsupported`・`discovery`・`duplicate-input`・`collision`・`unsafe-output` です。
 
 結果は事前確認時点の情報で、出力先を予約しません。探索後にファイル・リンクが変わりうるため、実行時に書き出し側が入出力の同一性を再検証し、排他的に出力を作成する必要があります。CLI 引数、ffprobe のストリーム検証、処理・進捗、安全な書き出し(#7)、一括失敗から終了コードへの変換は、ここでは未実装です。Windows は既存 PR CI 対象で、macOS CI は現在無効です。
+
+## Recording queue / 録画処理キュー
+
+`watchRecordings(directory, options)` polls the same discovery rules, waits for unchanged input metadata across consecutive scans and asks the caller's `isComplete` callback for a recorder completion signal before dispatch. Jobs run one at a time. Failed jobs are reported and are not retried for the same file version during the same session. An abort signal stops polling and is passed to the active job. On restart, existing outputs are excluded by discovery. The caller supplies rendering and an authoritative completion signal. OBS event wiring, the watch CLI and a persistent queue are still open in #54.
+
+`watchRecordings(directory, options)` は探索と同じ規則でフォルダーを監視し、連続するスキャンで入力情報が変わらないことを確認します。さらに呼び出し側の `isComplete` で録画の完了が確認できたものを、1件ずつ処理します。失敗を報告し、同一セッションではファイルが変わるまで再試行しません。中断シグナルは監視と実行中ジョブに渡されます。再起動時は既存出力を探索で除外します。処理と録画完了通知は呼び出し側が提供します。OBSイベント接続、watch CLI、永続キューは #54 の残作業です。

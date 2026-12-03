@@ -1,0 +1,45 @@
+import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { basename, join } from 'node:path';
+import { expect, it } from 'vitest';
+import { watchRecordings } from '../../src/watch/recordings.js';
+
+it('checks completion, skips output trees and continues after a job failure', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'hwvac queue '));
+  const abort = new AbortController();
+  const timer = setTimeout(() => {
+    abort.abort();
+  }, 3000);
+  try {
+    await mkdir(join(directory, 'auto-cut'));
+    await writeFile(join(directory, 'auto-cut', 'previous.mp4'), 'previous');
+    await writeFile(join(directory, 'a.mp4'), 'recording a');
+    await writeFile(join(directory, 'b.mp4'), 'recording b');
+    const attempted: string[] = [];
+    const failures: unknown[] = [];
+    let aChecks = 0;
+    await watchRecordings(directory, {
+      signal: abort.signal,
+      scanIntervalMs: 5,
+      recursive: true,
+      isComplete: (path) => {
+        if (basename(path) === 'a.mp4') return Promise.resolve(++aChecks > 1);
+        return Promise.resolve(true);
+      },
+      process: async ({ input }) => {
+        attempted.push(basename(input));
+        expect(await readFile(input, 'utf8')).toMatch(/^recording/);
+        if (basename(input) === 'b.mp4') throw new Error('simulated render failure');
+        abort.abort();
+      },
+      onFailure: (_, error) => {
+        failures.push(error);
+      },
+    });
+    expect(attempted).toEqual(['b.mp4', 'a.mp4']);
+    expect(failures).toEqual([new Error('simulated render failure')]);
+  } finally {
+    clearTimeout(timer);
+    await rm(directory, { recursive: true, force: true });
+  }
+});
