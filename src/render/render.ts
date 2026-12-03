@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { link, lstat, mkdtemp, realpath, rm } from 'node:fs/promises';
+import { link, lstat, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { probeMedia, probeVideoTiming } from '../adapters/ffprobe.js';
 import { runCapture } from '../adapters/process.js';
@@ -103,6 +103,8 @@ export async function renderVideo(
   const temporary = join(temporaryDirectory, 'output.mp4');
   const ffmpeg = options.ffmpeg ?? 'ffmpeg';
   try {
+    const graphFile = join(temporaryDirectory, 'filters.txt');
+    await writeFile(graphFile, graph.graph);
     await encode(
       ffmpeg,
       [
@@ -112,8 +114,8 @@ export async function renderVideo(
         '-n',
         '-i',
         source,
-        '-filter_complex',
-        graph.graph,
+        '-filter_complex_script',
+        graphFile,
         '-map',
         '[vout]',
         ...(audio === undefined ? [] : ['-map', '[aout]', '-c:a', 'aac']),
