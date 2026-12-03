@@ -43,3 +43,42 @@ it('checks completion, skips output trees and continues after a job failure', as
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+it('recognizes its own output but reports pre-existing output collisions', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'hwvac queue '));
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), 3000);
+  try {
+    const out = join(directory, 'auto-cut');
+    await mkdir(out);
+    for (const name of ['a.mp4', 'b.mp4', 'z.mp4']) await writeFile(join(directory, name), name);
+    await writeFile(join(out, 'b.cut.mp4'), 'existing');
+    const failures: string[] = [];
+    const jobs: string[] = [];
+    let polls = 0;
+    await watchRecordings(directory, {
+      signal: abort.signal,
+      scanIntervalMs: 5,
+      isComplete: (path) => {
+        if (basename(path) === 'z.mp4') {
+          if (++polls === 3) abort.abort();
+          return Promise.resolve(false);
+        }
+        return Promise.resolve(true);
+      },
+      process: async (job) => {
+        jobs.push(basename(job.input));
+        await writeFile(job.output, 'rendered');
+      },
+      onFailure: (path) => {
+        failures.push(basename(path));
+      },
+    });
+    expect(polls).toBe(3);
+    expect(jobs).toEqual(['a.mp4']);
+    expect(failures).toEqual(['b.mp4']);
+  } finally {
+    clearTimeout(timer);
+    await rm(directory, { recursive: true, force: true });
+  }
+});

@@ -35,14 +35,33 @@ export async function watchRecordings(
   let previous = new Map<string, string>();
   let previousFailures = new Set<string>();
   const attempted = new Map<string, string>();
+  const published = new Map<string, { source: string; output: string; version: string }>();
   while (!signal?.aborted) {
     const snapshot = new Map<string, string>();
     const discovery = await discoverInputs(directory, options);
     const failures = new Set<string>();
+    const retained = new Set<string>();
     for (const failure of discovery.failures) {
+      const own = published.get(failure.path);
+      if (own && own.output === failure.existingOutput) {
+        try {
+          if (
+            (await fingerprint(failure.path)) === own.source &&
+            (await fingerprint(own.output)) === own.version
+          ) {
+            retained.add(failure.path);
+            continue;
+          }
+        } catch (error) {
+          onFailure(failure.path, error);
+        }
+      }
       const key = JSON.stringify([failure.path, failure.code, failure.message]);
       if (!previousFailures.has(key)) onFailure(failure.path, failure.message);
       failures.add(key);
+    }
+    for (const path of published.keys()) {
+      if (!retained.has(path)) published.delete(path);
     }
     previousFailures = failures;
     for (const job of discovery.jobs) {
@@ -57,6 +76,9 @@ export async function watchRecordings(
         if (signal?.aborted) return;
         attempted.set(job.input, version);
         await options.process(job, signal);
+        const outputVersion = await fingerprint(job.output);
+        if (outputVersion !== undefined)
+          published.set(job.input, { source: version, output: job.output, version: outputVersion });
       } catch (error) {
         if (signal?.aborted) return;
         onFailure(job.input, error);
