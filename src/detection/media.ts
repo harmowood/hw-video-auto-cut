@@ -14,6 +14,7 @@ export interface MediaDetectionOptions extends DetectionOptions {
   readonly region?: Region;
   readonly width?: number;
   readonly blur?: number;
+  readonly parallelAnalysis?: boolean;
   /** Defaults to the per-user level cache; enabled:false bypasses reads and writes. */
   readonly cache?: CacheOptions;
 }
@@ -67,43 +68,57 @@ export async function detectMedia(file: string, options: MediaDetectionOptions) 
         }),
       options.cache,
     );
-  // Reuse motion decoding when needed; audio-only mode probes timestamps without pixel analysis.
-  const motion = options.mode === 'audio' ? undefined : await analyzeMotion();
+  const analyzeAudio =
+    audio === undefined
+      ? undefined
+      : () =>
+          cachedLevels(
+            {
+              file,
+              kind: 'audio',
+              params: {
+                ...params,
+                audioStream,
+                sampleRate: audio.sampleRate,
+                channels: audio.channels,
+                offsetSeconds: audio.startTime - video.startTime,
+              },
+            },
+            () =>
+              audioLevels(file, {
+                fps,
+                offsetSeconds: audio.startTime - video.startTime,
+                audioStream,
+                sampleRate: audio.sampleRate,
+                channels: audio.channels,
+                ...(options.ffmpeg === undefined ? {} : { ffmpeg: options.ffmpeg }),
+              }),
+            options.cache,
+          );
+  // Only modes that need both streams start two decoders together. Wait for both to
+  // settle on failure so a subsequent job cannot overlap a decoder from this job.
+  let motion: number[] | undefined;
+  let audioSource = analyzeAudio;
+  if (
+    options.parallelAnalysis &&
+    analyzeAudio !== undefined &&
+    (options.mode === 'auto' || options.mode === 'combined')
+  ) {
+    const [motionResult, audioResult] = await Promise.allSettled([analyzeMotion(), analyzeAudio()]);
+    if (motionResult.status === 'rejected') throw motionResult.reason as unknown;
+    if (audioResult.status === 'rejected') throw audioResult.reason as unknown;
+    motion = motionResult.value;
+    audioSource = () => Promise.resolve(audioResult.value);
+  } else if (options.mode !== 'audio') {
+    motion = await analyzeMotion();
+  }
   const videoFrameCount =
     motion?.length ?? (await probeVideoFrameCount(file, fps, video.startTime, options.ffprobe));
   const result = await detect(
     {
       videoFrameCount,
       motion: () => (motion === undefined ? analyzeMotion() : Promise.resolve(motion)),
-      ...(audio === undefined
-        ? {}
-        : {
-            audio: () => {
-              return cachedLevels(
-                {
-                  file,
-                  kind: 'audio',
-                  params: {
-                    ...params,
-                    audioStream,
-                    sampleRate: audio.sampleRate,
-                    channels: audio.channels,
-                    offsetSeconds: audio.startTime - video.startTime,
-                  },
-                },
-                () =>
-                  audioLevels(file, {
-                    fps,
-                    offsetSeconds: audio.startTime - video.startTime,
-                    audioStream,
-                    sampleRate: audio.sampleRate,
-                    channels: audio.channels,
-                    ...(options.ffmpeg === undefined ? {} : { ffmpeg: options.ffmpeg }),
-                  }),
-                options.cache,
-              );
-            },
-          }),
+      ...(audioSource === undefined ? {} : { audio: audioSource }),
     },
     options,
   );

@@ -29,6 +29,7 @@ export interface DryRunRequest {
   readonly ffmpeg: string;
   readonly ffprobe: string;
   readonly noCache: boolean;
+  readonly parallelAnalysis?: boolean;
 }
 
 /** Strict parsing before touching media or external tools. */
@@ -41,6 +42,7 @@ export function parseDryRunArguments(args: string[]): DryRunRequest {
       options: {
         'dry-run': { type: 'boolean' },
         'no-cache': { type: 'boolean' },
+        'parallel-analysis': { type: 'boolean' },
         mode: { type: 'string' },
         'motion-threshold': { type: 'string' },
         'audio-threshold': { type: 'string' },
@@ -120,6 +122,7 @@ export function parseDryRunArguments(args: string[]): DryRunRequest {
       ffmpeg: values.ffmpeg ?? 'ffmpeg',
       ffprobe: values.ffprobe ?? 'ffprobe',
       noCache: values['no-cache'] ?? false,
+      parallelAnalysis: values['parallel-analysis'] ?? false,
     };
   } catch (error) {
     throw new UsageError(error instanceof Error ? error.message : String(error));
@@ -151,6 +154,7 @@ export async function analyzeDryRun(request: DryRunRequest, version: string): Pr
     ffmpeg: request.ffmpeg,
     ffprobe: request.ffprobe,
     cache: { enabled: !request.noCache },
+    parallelAnalysis: request.parallelAnalysis ?? false,
   });
   const after = await lstat(path);
   if (
@@ -170,6 +174,7 @@ export async function analyzeDryRun(request: DryRunRequest, version: string): Pr
     min_clip_frames: result.settings.minClip,
     audio_state: result.audioState,
     cache_enabled: !request.noCache,
+    parallel_analysis_requested: request.parallelAnalysis ?? false,
     ffmpeg_version: (await runCapture(request.ffmpeg, ['-version'])).split(/\r?\n/)[0] ?? '',
     ffprobe_version: (await runCapture(request.ffprobe, ['-version'])).split(/\r?\n/)[0] ?? '',
   };

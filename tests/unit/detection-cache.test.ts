@@ -80,6 +80,29 @@ describe('detection cache wiring', () => {
     },
   );
 
+  it('starts audio before motion completes when parallel analysis is requested', async () => {
+    let finishMotion: (levels: number[]) => void = () => {
+      throw new Error('Motion has not started');
+    };
+    const motionFinished = new Promise<number[]>((resolve) => {
+      finishMotion = resolve;
+    });
+    vi.mocked(motionLevels).mockReturnValueOnce(motionFinished);
+    vi.mocked(audioLevels).mockImplementationOnce(() => {
+      finishMotion([0, 10, 0]);
+      return Promise.resolve([0, 10, 0]);
+    });
+    const parallel = await detectMedia(file, {
+      ...base,
+      cache: { enabled: false },
+      parallelAnalysis: true,
+    });
+    vi.mocked(motionLevels).mockResolvedValueOnce([0, 10, 0]);
+    vi.mocked(audioLevels).mockResolvedValueOnce([0, 10, 0]);
+    const serial = await detectMedia(file, { ...base, cache: { enabled: false } });
+    expect(parallel).toEqual(serial);
+  });
+
   it('keys selected audio tracks and alignment offsets separately', async () => {
     await detectMedia(file, { ...base, cache });
     await detectMedia(file, { ...base, cache, audioStream: 1 });
