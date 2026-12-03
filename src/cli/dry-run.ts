@@ -1,3 +1,5 @@
+import { captureBoundaryImages } from '../adapters/ffmpeg-thumbnails.js';
+import { reportToHtml } from '../report/html.js';
 import { lstat } from 'node:fs/promises';
 import { extname, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -29,6 +31,7 @@ export interface DryRunRequest {
   readonly ffmpeg: string;
   readonly ffprobe: string;
   readonly noCache: boolean;
+  readonly reportFormat?: 'json' | 'html';
 }
 
 /** Strict parsing before touching media or external tools. */
@@ -67,8 +70,8 @@ export function parseDryRunArguments(args: string[]): DryRunRequest {
     if (positionals.length !== 1 || file === undefined || file === '')
       throw new Error('Specify exactly one input file');
     if (values['dry-run'] !== true) throw new Error('--dry-run is required');
-    if (values.report !== undefined && values.report !== 'json')
-      throw new Error('Only --report json is supported');
+    if (values.report !== undefined && values.report !== 'json' && values.report !== 'html')
+      throw new Error('Supported report formats are json and html');
     const mode = values.mode ?? 'auto';
     if (!['motion', 'audio', 'combined', 'auto'].includes(mode))
       throw new Error('Invalid detection mode');
@@ -120,6 +123,7 @@ export function parseDryRunArguments(args: string[]): DryRunRequest {
       ffmpeg: values.ffmpeg ?? 'ffmpeg',
       ffprobe: values.ffprobe ?? 'ffprobe',
       noCache: values['no-cache'] ?? false,
+      reportFormat: values.report === 'html' ? 'html' : 'json',
     };
   } catch (error) {
     throw new UsageError(error instanceof Error ? error.message : String(error));
@@ -195,7 +199,7 @@ export interface DryRunIO {
   readonly stderr: (text: string) => void;
 }
 
-/** Usage errors exit 2, execution errors exit 1; only successful JSON goes to stdout. */
+/** Usage errors exit 2, execution errors exit 1; only successful report text goes to stdout. */
 export async function runDryRunCli(
   args: string[],
   version: string,
@@ -207,7 +211,11 @@ export async function runDryRunCli(
     const report = await analyze(request, version);
     io.stderr(`Mode: ${report.mode.requested} -> ${report.mode.used}\n`);
     for (const warning of report.warnings) io.stderr(`[${warning.code}] ${warning.message}\n`);
-    io.stdout(reportToJson(report));
+    const output =
+      request.reportFormat === 'html'
+        ? reportToHtml(report, await captureBoundaryImages(report, request.file, request.ffmpeg))
+        : reportToJson(report);
+    io.stdout(output);
     return 0;
   } catch (error) {
     io.stderr(`${error instanceof Error ? error.message : String(error)}\n`);

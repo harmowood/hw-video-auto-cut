@@ -15,7 +15,7 @@ Supported options:
 - `--mode motion|audio|combined|auto`; explicit `--motion-threshold`, `--audio-threshold` accept fractions, percentages, or dB via the existing parser (`--audio-threshold=-28dB` for a negative value).
 - `--margin-before`, `--margin-after`, `--min-cut`, `--min-clip`: bare numbers/`s` are seconds, `ms` is milliseconds, `f` is integer frames. Defaults are zero. Negative margins use `--margin-before=-0.2s`; minimum lengths cannot be negative. Durations are converted using the input's rational timebase.
 - `--audio-stream`: nonnegative index among audio tracks. `--region x,y,w,h`: fractions in [0,1] for the existing rectangular motion crop. `--width`: positive integer (default 400); `--blur`: nonnegative sigma (default 9).
-- `--ffmpeg`, `--ffprobe`: executable paths, including spaces; processes receive argument arrays without a shell. `--no-cache` disables cache access. `--report json` is optional and the only supported report format.
+- `--ffmpeg`, `--ffprobe`: executable paths, including spaces; processes receive argument arrays without a shell. `--no-cache` disables cache access. `--report json` is optional and selects the default format.
 
 Exactly one regular MP4/MKV/MOV/WebM file is accepted; symlinks, folders and batches are not supported here. A `--` separator allows an input name beginning with a dash. Unknown/duplicate options and malformed values fail before analysis (exit 2). Decode/probe/input failures exit 1 and emit no JSON. Successful analysis exits 0, including all-kept/all-removed outcomes: those are explicitly flagged by report status and warnings. Audio-only mode with entirely silent audio still fails safely. The source's identity and timebase are checked for changes during analysis.
 
@@ -38,10 +38,16 @@ node dist/cli/index.js recording.mp4 --dry-run --mode auto --motion-threshold 0.
 - `--mode motion|audio|combined|auto`。必須の `--motion-threshold`・`--audio-threshold` は、既存のパーサーによる割合・パーセント・dB指定に対応します（負値は `--audio-threshold=-28dB`）。
 - `--margin-before`・`--margin-after`・`--min-cut`・`--min-clip`: 裸の数値と `s` は秒、`ms` はミリ秒、`f` は整数フレームです。既定はゼロ。負の余白は `--margin-before=-0.2s` と書き、最小区間長は負にできません。入力の有理数タイムベースで変換します。
 - `--audio-stream`: 音声内の非負番号。`--region x,y,w,h`: 既存の矩形解析領域を [0,1] の割合で指定します。`--width`: 正の整数（既定400）、`--blur`: 非負のsigma（既定9）。
-- `--ffmpeg`・`--ffprobe`: 空白を含む実行パスに対応し、シェルなしの引数配列で起動します。`--no-cache` はキャッシュ読み書きを止めます。`--report json` は省略可能で、JSON以外には未対応です。
+- `--ffmpeg`・`--ffprobe`: 空白を含む実行パスに対応し、シェルなしの引数配列で起動します。`--no-cache` はキャッシュ読み書きを止めます。`--report json` は省略可能で、既定の形式を選びます。
 
 通常のMP4/MKV/MOV/WebMファイルを1つ受け付け、リンク・フォルダー・一括入力は対象外です。ダッシュで始まる名前は `--` の後に置けます。未知・重複オプションや不正値は解析前に終了2、不正な入力・検査・デコード失敗は終了1とし、JSONは出しません。解析成功は全保持・全除外も終了0とし、レポートの状態・警告で明示します。audioモードの全編無音は安全側で失敗します。解析中の入力識別情報とタイムベースの変化も検査します。
 
 レポートはツールとFFmpeg/ffprobeの版、指定・実際のモード、音声状態、解決済みUnorm16閾値、フレーム単位の余白・最小長、解析条件、実際のクロップ座標（全体ならnull）、保持・除外区間、元と出力の時刻対応を含みます。[report-format.md](report-format.md) も参照してください。書き出し工程はなく、出力側の時刻は予定です。dry-runもデコードが必要で、安価なメタデータ確認ではありません。時間指定の解決用にメタデータを検査し、検出処理内でも検査します。長尺のコストは未測定です(#16)。
 
 このコマンドはキャッシュ接続PR #68に依存し、そのブランチを基準にPRを作成します。フォルダー探索(#69)、動画出力(#70)、一括失敗の集計、FFmpeg自動取得(#9)は別作業です。ローカル検証はLinux / Node 24 / FFmpeg 7.1.5で、Windows/LinuxはPR CI対象、macOS CIは無効です。
+
+## HTML preview / HTMLプレビュー
+
+Use `--report html` to write a standalone timeline preview to stdout. It includes source intervals, the removed percentage, warnings and up to six JPEG previews near cut boundaries. FFmpeg seeks locally and the document embeds the images for offline review. Thumbnail seeking can be approximate for variable frame rates. Save the output to a separate `.html` file and review the thumbnails before sharing.
+
+`--report html` で、元動画の区間・削減率・警告・カット境界付近のJPEG画像（最大6枚）をまとめたHTMLを標準出力に出します。FFmpegはローカルでフレームを取得し、画像はオフラインで見られるようHTMLに埋め込みます。可変フレームレートではサムネイルの時刻が近似になる場合があります。別の `.html` ファイルへ保存し、共有する前に画像の内容を確認してください。
