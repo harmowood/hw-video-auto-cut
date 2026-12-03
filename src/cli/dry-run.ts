@@ -213,7 +213,10 @@ export async function runDryRunCli(
     for (const warning of report.warnings) io.stderr(`[${warning.code}] ${warning.message}\n`);
     const output =
       request.reportFormat === 'html'
-        ? reportToHtml(report, await captureBoundaryImages(report, request.file, request.ffmpeg))
+        ? reportToHtml(
+            report,
+            await captureBoundaryImages(report, request.file, request.ffmpeg, request.ffprobe),
+          )
         : reportToJson(report);
     io.stdout(output);
     return 0;

@@ -1,3 +1,4 @@
+import { probeMedia } from './ffprobe.js';
 import { execFile } from 'node:child_process';
 import { resolve } from 'node:path';
 import { promisify } from 'node:util';
@@ -11,9 +12,14 @@ export async function captureBoundaryImages(
   report: Report,
   file: string,
   ffmpeg: string,
+  ffprobe = 'ffprobe',
 ): Promise<BoundaryImage[]> {
   const images: BoundaryImage[] = [];
-  for (const frame of thumbnailFrames(report)) {
+  const frames = thumbnailFrames(report);
+  if (frames.length === 0) return images;
+  const media = await probeMedia(resolve(file), ffprobe);
+  const offset = (media.videos[0]?.startTime ?? 0) - (media.startTime ?? 0);
+  for (const frame of frames) {
     const { stdout } = await execute(
       ffmpeg,
       [
@@ -21,7 +27,7 @@ export async function captureBoundaryImages(
         'error',
         '-nostdin',
         '-ss',
-        String(framesToSeconds(frame, report.timebase)),
+        String(offset + framesToSeconds(frame, report.timebase)),
         '-i',
         resolve(file),
         '-map',
