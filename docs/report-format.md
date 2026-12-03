@@ -4,7 +4,7 @@
 
 ## English
 
-The JSON report describes what was analyzed and which parts are kept or removed (Issue #8). It is produced by `buildReport` / `reportToJson` in `src/report/report.ts`; the command-line options that write it (`--report json`, `--dry-run`) come with the CLI (Issue #6). The current schema version is **1**.
+The JSON report describes what was analyzed and which parts are kept or removed (Issue #8). It is produced by `buildReport` / `reportToJson` in `src/report/report.ts`; the single-file CLI prints it to stdout with `--dry-run` and optional `--report json` (see [dry-run.md](dry-run.md)). The current schema version is **1**.
 
 ### Time
 
@@ -110,7 +110,7 @@ The result of `(or audio motion)` on a 4-second clip at 30 fps (Auto-Editor 31.1
 
 ## 日本語
 
-JSON レポートは、何を解析し、どの部分を残し、どの部分を除外するかを表す(Issue #8)。`src/report/report.ts` の `buildReport` / `reportToJson` が出力する。これを書き出すコマンドラインのオプション(`--report json`、`--dry-run`)は、CLI(Issue #6)と一緒に入れる。現在のスキーマの版は **1**。
+JSON レポートは、何を解析し、どの部分を残し、どの部分を除外するかを表す(Issue #8)。`src/report/report.ts` の `buildReport` / `reportToJson` が出力する。単一ファイルのCLIは `--dry-run`（任意で `--report json`）により標準出力へ出す（[dry-run.md](dry-run.md) 参照）。現在のスキーマの版は **1**。
 
 ### 時刻
 
