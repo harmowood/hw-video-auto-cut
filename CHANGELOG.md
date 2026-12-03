@@ -10,6 +10,8 @@ Follows the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format and 
 
 #### Added
 
+- Video-only CMX 3600 EDL export from final dry-run intervals (`--report edl`), with exact frame-count NDF/29.97 DF timecodes, limits and metadata checks (#45; editor import/other formats pending).
+
 - Manual source-time `--keep`/`--cut` ranges in dry-run, applied after smoothing with conflict/bounds checks and rebuilt report mappings (#42; report apply/export pending).
 
 - Single-file `--dry-run` CLI producing native JSON reports with explicit thresholds, modes, durations, crop/track selection, decoder versions and `--no-cache` (#8; video export/batch CLI pending).
@@ -44,6 +46,8 @@ Follows the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format and 
 ### [Unreleased]
 
 #### Added
+
+- 最終dry-run区間から映像のみのCMX 3600 EDL出力(`--report edl`)。NDF・29.97 DFのフレーム時刻、制限・メタデータを検証(#45。編集ソフト読み込み・他形式は未検証・未対応)。
 
 - dry-runで元動画の手動範囲 `--keep`・`--cut` に対応。平滑化後に適用し、衝突・境界を検証してレポート時刻対応を再構築(#42。レポートからの再出力は残作業)。
 
