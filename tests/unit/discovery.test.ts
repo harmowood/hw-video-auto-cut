@@ -12,8 +12,25 @@ import {
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { discoverInputs } from '../../src/input/discover.js';
+
+// Model a filesystem with adjacent IDs that collide when converted to JS numbers.
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const fs = await importOriginal<typeof import('node:fs/promises')>();
+  return {
+    ...fs,
+    lstat: async (...args: Parameters<typeof fs.lstat>) => {
+      const stats = await fs.lstat(...args);
+      const name = String(args[0]);
+      if (name.endsWith('large-id-a.mp4') || name.endsWith('large-id-b.mp4')) {
+        const ino = 2n ** 53n + (name.endsWith('large-id-b.mp4') ? 1n : 0n);
+        Object.assign(stats, { ino: args[1]?.bigint ? ino : Number(ino) });
+      }
+      return stats;
+    },
+  };
+});
 
 let work = '';
 let input = '';
@@ -137,6 +154,14 @@ describe('input discovery and output planning', () => {
     for (const name of ['note.txt', 'old.cut.mp4'])
       expect((await discoverInputs(join(input, name))).failures[0]?.code).toBe('unsupported');
     expect((await discoverInputs(join(input, 'missing.mp4'))).failures[0]?.code).toBe('input');
+  });
+
+  it('distinguishes adjacent file IDs beyond safe integer precision', async () => {
+    await put(join(input, 'large-id-a.mp4'));
+    await put(join(input, 'large-id-b.mp4'));
+    const result = await discoverInputs(input);
+    expect(result.failures).toEqual([]);
+    expect(result.jobs).toHaveLength(2);
   });
 
   it('detects duplicate hard-linked inputs', async () => {
