@@ -299,6 +299,46 @@ describe('safe video rendering', () => {
     await clean();
   });
 
+  it('samples the expected source frames across both speed transitions', async () => {
+    const source = file('numbered.mkv');
+    const output = file('numbered-fast.mp4');
+    await run(FFMPEG, [
+      '-v',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      "nullsrc=s=32x32:r=30:d=4,geq=lum='16+mod(N*31,180)':cb=128:cr=128",
+      '-c:v',
+      'ffv1',
+      source,
+    ]);
+    await renderVideo(source, output, kept, { ...options, removedSpeed: 8 });
+    const stats = await run(FFMPEG, [
+      '-v',
+      'error',
+      '-i',
+      output,
+      '-vf',
+      'signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-',
+      '-f',
+      'null',
+      '-',
+    ]);
+    const luma = [...stats.matchAll(/lavfi\.signalstats\.YAVG=([\d.]+)/g)].map((match) =>
+      Number(match[1]),
+    );
+    const frames = [
+      ...Array.from({ length: 30 }, (_, i) => i),
+      ...Array.from({ length: 8 }, (_, i) => 30 + i * 8),
+      ...Array.from({ length: 30 }, (_, i) => 90 + i),
+    ];
+    expect(luma).toHaveLength(frames.length);
+    for (const [index, frame] of frames.entries()) {
+      expect(Math.abs((luma[index] ?? NaN) - (16 + ((frame * 31) % 180)))).toBeLessThanOrEqual(2);
+    }
+  });
+
   it('honors cancellation before starting work', async () => {
     const controller = new AbortController();
     controller.abort();
