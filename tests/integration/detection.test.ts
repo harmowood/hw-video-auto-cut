@@ -1,4 +1,4 @@
-import { mkdtemp, rm, readFile } from 'node:fs/promises';
+import { mkdtemp, rm, readFile, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -9,6 +9,7 @@ import { generateFixtures } from '../helpers/fixtures.js';
 import { FFMPEG, FFPROBE, run } from '../helpers/exec.js';
 
 const options = {
+  cache: { enabled: false },
   ffmpeg: FFMPEG,
   ffprobe: FFPROBE,
   motionThreshold: parseThreshold('0.02'),
@@ -123,6 +124,28 @@ describe('media detection', () => {
     const audio = await detectMedia(path, { ...options, mode: 'audio' });
     expect(audio.frameCount).toBe(motion.frameCount);
     expect(audio.kept.every(({ end }) => end <= motion.frameCount)).toBe(true);
+  });
+
+  it('reuses real motion and audio cache entries across decision changes', async () => {
+    const cache = { directory: file('analysis-cache') };
+    const first = await detectMedia(file('tone-bursts.mp4'), {
+      ...options,
+      cache,
+      mode: 'combined',
+    });
+    const entries = await readdir(cache.directory);
+    expect(entries.filter((name) => name.endsWith('.levels'))).toHaveLength(2);
+    const changed = {
+      ...options,
+      mode: 'combined' as const,
+      motionThreshold: parseThreshold('0.9'),
+      marginBefore: 3,
+    };
+    const cached = await detectMedia(file('tone-bursts.mp4'), { ...changed, cache });
+    const uncached = await detectMedia(file('tone-bursts.mp4'), changed);
+    expect(cached).toEqual(uncached);
+    expect(cached.frameCount).toBe(first.frameCount);
+    expect(await readdir(cache.directory)).toEqual(entries);
   });
 
   it('trims audio that starts before the video origin', async () => {
