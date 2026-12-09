@@ -51,6 +51,6 @@ export function dryRunDefaults(profile?: string, config: DryRunDefaults = {}): D
 }
 
 export async function readDryRunConfig(path: string): Promise<DryRunDefaults> {
-  const content: unknown = JSON.parse(await readFile(path, 'utf8'));
+  const content: unknown = JSON.parse((await readFile(path, 'utf8')).replace(/^\uFEFF/u, ''));
   return parseDryRunConfig(content);
 }

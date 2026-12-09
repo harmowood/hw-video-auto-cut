@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it, vi } from 'vitest';
 import { parseDryRunArguments, runDryRunCli } from '../../src/cli/dry-run.js';
-import { parseDryRunConfig } from '../../src/cli/dry-run-config.js';
+import { parseDryRunConfig, readDryRunConfig } from '../../src/cli/dry-run-config.js';
 
 const args = ['video.mp4', '--dry-run', '--profile', 'talk'];
 const thresholds = { 'motion-threshold': '0.02', 'audio-threshold': '0.04' };
@@ -35,6 +35,17 @@ it('reports malformed config files as usage errors without analyzing or writing 
     expect(io.stdout).not.toHaveBeenCalled();
     expect(io.stderr).toHaveBeenCalledOnce();
     expect(analyze).not.toHaveBeenCalled();
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+it('reads UTF-8 config files with a BOM', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'hwvac-config-'));
+  try {
+    const config = join(directory, 'config.json');
+    await writeFile(config, '﻿' + JSON.stringify({ schemaVersion: 1, ...thresholds }));
+    expect(await readDryRunConfig(config)).toEqual(thresholds);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

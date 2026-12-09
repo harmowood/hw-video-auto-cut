@@ -18,7 +18,7 @@ export function helpText(version: string): string {
     '  --margin-before/--margin-after/--min-cut/--min-clip <seconds|ms|f>',
     '  --audio-stream <index>; --region <x,y,w,h fractions>; --width <pixels>; --blur <sigma>',
     '  --no-cache; --ffmpeg <path>; --ffprobe <path>',
-    '  --config <json>; --profile live2d|commentary|game|talk',
+    '  --config <json>; --profile live2d|commentary|game|talk (detection mode only)',
     '  Supply both thresholds in flags or config; example values are not calibrated defaults.',
     '',
     'Options:',
