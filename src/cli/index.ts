@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { readFileSync } from 'node:fs';
+import { runDoctor } from './doctor.js';
 import { helpText } from '../core/version.js';
 
 function readVersion(): string {
@@ -11,7 +12,9 @@ function readVersion(): string {
 const args = process.argv.slice(2);
 const version = readVersion();
 
-if (args.includes('--version') || args.includes('-v')) {
+if (args[0] === 'doctor' && !args.slice(1).includes('--help') && !args.slice(1).includes('-h')) {
+  process.exitCode = await runDoctor(args.slice(1));
+} else if (args.includes('--version') || args.includes('-v')) {
   console.log(version);
 } else if (args.length === 0 || args.includes('--help') || args.includes('-h')) {
   console.log(helpText(version));
