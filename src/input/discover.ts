@@ -17,6 +17,7 @@ export interface DiscoveryFailure {
   readonly code:
     'input' | 'unsupported' | 'discovery' | 'duplicate-input' | 'collision' | 'unsafe-output';
   readonly message: string;
+  readonly existingOutput?: string;
 }
 
 export interface DiscoveryResult {
@@ -62,8 +63,18 @@ export async function discoverInputs(
 ): Promise<DiscoveryResult> {
   const jobs: InputJob[] = [];
   const failures: DiscoveryFailure[] = [];
-  const fail = (path: string, code: DiscoveryFailure['code'], error: unknown): void => {
-    failures.push({ path, code, message: message(error) });
+  const fail = (
+    path: string,
+    code: DiscoveryFailure['code'],
+    error: unknown,
+    existingOutput?: string,
+  ): void => {
+    failures.push({
+      path,
+      code,
+      message: message(error),
+      ...(existingOutput === undefined ? {} : { existingOutput }),
+    });
   };
   const argument = resolve(input);
   let root: string;
@@ -123,7 +134,7 @@ export async function discoverInputs(
       const output = join(outputRoot, dirname(rel), `${basename(path, extname(path))}.cut.mp4`);
       try {
         await lstat(output);
-        fail(path, 'collision', `Output already exists: ${output}`);
+        fail(path, 'collision', `Output already exists: ${output}`, output);
         return;
       } catch (error) {
         if (!missing(error)) throw error;
@@ -176,7 +187,7 @@ export async function discoverInputs(
     }
     try {
       await lstat(job.output);
-      fail(job.input, 'collision', `Output already exists: ${job.output}`);
+      fail(job.input, 'collision', `Output already exists: ${job.output}`, job.output);
     } catch (error) {
       if (missing(error)) jobs.push(job);
       else fail(job.input, 'discovery', error);
