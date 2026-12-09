@@ -13,9 +13,9 @@ function readVersion(): string {
 const args = process.argv.slice(2);
 const version = readVersion();
 
-if (args.includes('--version') || args.includes('-v')) {
+if (args.length === 1 && (args[0] === '--version' || args[0] === '-v')) {
   console.log(version);
-} else if (args.length === 0 || args.includes('--help') || args.includes('-h')) {
+} else if (args.length === 0 || (args.length === 1 && (args[0] === '--help' || args[0] === '-h'))) {
   console.log(helpText(version));
 } else if (args.length === 2 && args[0] === 'cache' && args[1] === 'clear') {
   try {
