@@ -42,6 +42,10 @@ async function encode(executable: string, args: string[], signal?: AbortSignal):
   });
 }
 
+function normalizedSar(value: string | undefined): string {
+  return value === undefined || value === '0:1' || value === 'N/A' ? '1:1' : value;
+}
+
 /** Encode and validate privately, then publish via an exclusive hard link (never overwrite). */
 export async function renderVideo(
   input: string,
@@ -76,7 +80,9 @@ export async function renderVideo(
   if (!(Number.isFinite(fps) && fps > 0)) throw new Error('Invalid timebase');
   const timing = await probeVideoTiming(source, fps, video.startTime, options.ffprobe);
   if (!timing.constantFrameRate)
-    throw new Error('Variable frame rate or mismatched timebase is not supported for rendering');
+    throw new Error(
+      'Variable frame rate or mismatched timebase is not supported for rendering. For VFR input, convert a copy to CFR, then analyze it again.',
+    );
   if (timing.frameCount !== options.totalFrames)
     throw new Error('Source length does not match the supplied frame count');
   const audioIndex = options.audioStream ?? 0;
@@ -157,7 +163,7 @@ export async function renderVideo(
       outVideo.codec !== 'h264' ||
       outVideo.width !== video.width ||
       outVideo.height !== video.height ||
-      outVideo.sampleAspectRatio !== video.sampleAspectRatio ||
+      normalizedSar(outVideo.sampleAspectRatio) !== normalizedSar(video.sampleAspectRatio) ||
       produced.audios.length !== (audio === undefined ? 0 : 1) ||
       (audio !== undefined &&
         (produced.audios[0]?.codec !== 'aac' || produced.audios[0].channels !== audio.channels))
@@ -176,7 +182,24 @@ export async function renderVideo(
       currentSource.ino !== sourceInfo.ino
     )
       throw new Error('Source changed during rendering');
-    await link(temporary, target);
+    try {
+      await link(temporary, target);
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (
+        code === 'ENOTSUP' ||
+        code === 'EOPNOTSUPP' ||
+        code === 'ENOSYS' ||
+        code === 'EXDEV' ||
+        code === 'EPERM'
+      ) {
+        throw new Error(
+          'Cannot publish output with an exclusive hard link. Check permissions or choose an output filesystem that supports hard links.',
+          { cause: error },
+        );
+      }
+      throw error;
+    }
     return {
       output: target,
       keptFrames: graph.keptFrames,
