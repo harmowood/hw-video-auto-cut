@@ -1,0 +1,233 @@
+import { lstat } from 'node:fs/promises';
+import { extname, resolve } from 'node:path';
+import { parseArgs } from 'node:util';
+import { probeMedia } from '../adapters/ffprobe.js';
+import { runCapture } from '../adapters/process.js';
+import { parseRegion, type Region } from '../core/region.js';
+import { makeSaneTimebase, rationalToFloat } from '../core/timebase.js';
+import { durationToFrames, parseDuration, parseThreshold, type Duration } from '../core/units.js';
+import { helpText, PACKAGE_NAME } from '../core/version.js';
+import type { DetectionMode } from '../detection/detect.js';
+import { detectMedia } from '../detection/media.js';
+import { buildReport, reportToJson, type Report, type SettingValue } from '../report/report.js';
+
+export class UsageError extends Error {}
+
+export interface DryRunRequest {
+  readonly file: string;
+  readonly mode: DetectionMode;
+  readonly motionThreshold: number;
+  readonly audioThreshold: number;
+  readonly marginBefore: Duration;
+  readonly marginAfter: Duration;
+  readonly minCut: Duration;
+  readonly minClip: Duration;
+  readonly audioStream?: number;
+  readonly region?: Region;
+  readonly width: number;
+  readonly blur: number;
+  readonly ffmpeg: string;
+  readonly ffprobe: string;
+  readonly noCache: boolean;
+}
+
+function parseDryRunOptions(args: string[]) {
+  return parseArgs({
+    args,
+    allowPositionals: true,
+    tokens: true,
+    options: {
+      help: { type: 'boolean', short: 'h' },
+      'dry-run': { type: 'boolean' },
+      'no-cache': { type: 'boolean' },
+      mode: { type: 'string' },
+      'motion-threshold': { type: 'string' },
+      'audio-threshold': { type: 'string' },
+      'margin-before': { type: 'string' },
+      'margin-after': { type: 'string' },
+      'min-cut': { type: 'string' },
+      'min-clip': { type: 'string' },
+      'audio-stream': { type: 'string' },
+      region: { type: 'string' },
+      width: { type: 'string' },
+      blur: { type: 'string' },
+      ffmpeg: { type: 'string' },
+      ffprobe: { type: 'string' },
+      report: { type: 'string' },
+    },
+  });
+}
+
+/** Strict parsing before touching media or external tools. */
+export function parseDryRunArguments(args: string[]): DryRunRequest {
+  try {
+    const { values, positionals, tokens } = parseDryRunOptions(args);
+    const seen = new Set<string>();
+    for (const token of tokens) {
+      if (token.kind !== 'option') continue;
+      if (seen.has(token.name)) throw new Error(`Duplicate option --${token.name}`);
+      seen.add(token.name);
+    }
+    const file = positionals[0];
+    if (positionals.length !== 1 || file === undefined || file === '')
+      throw new Error('Specify exactly one input file');
+    if (values['dry-run'] !== true) throw new Error('--dry-run is required');
+    if (values.report !== undefined && values.report !== 'json')
+      throw new Error('Only --report json is supported');
+    const mode = values.mode ?? 'auto';
+    if (!['motion', 'audio', 'combined', 'auto'].includes(mode))
+      throw new Error('Invalid detection mode');
+    if (values['motion-threshold'] === undefined || values['audio-threshold'] === undefined)
+      throw new Error(
+        'Specify both --motion-threshold and --audio-threshold (defaults are not calibrated yet)',
+      );
+    const duration = (text: string, nonnegative: boolean): Duration => {
+      const parsed = parseDuration(text);
+      const value = parsed.kind === 'frames' ? parsed.frames : parsed.milliseconds;
+      if (!Number.isSafeInteger(value) || (nonnegative && value < 0))
+        throw new Error('Invalid duration');
+      return parsed;
+    };
+    const integer = (text: string, minimum: number): number => {
+      const value = Number(text);
+      if (!/^\d+$/.test(text) || !Number.isSafeInteger(value) || value < minimum)
+        throw new Error('Invalid integer option');
+      return value;
+    };
+    let region: Region | undefined;
+    if (values.region !== undefined) {
+      const parts = values.region.split(',');
+      if (parts.length !== 4 || parts.some((v) => v.trim() === ''))
+        throw new Error('Region must be x,y,w,h fractions');
+      const [x = NaN, y = NaN, w = NaN, h = NaN] = parts.map(Number);
+      region = parseRegion({ x, y, w, h });
+    }
+    const blur = Number(values.blur ?? '9');
+    if (!Number.isFinite(blur) || blur < 0 || values.blur?.trim() === '')
+      throw new Error('Invalid blur');
+    if (values.ffmpeg === '' || values.ffprobe === '')
+      throw new Error('Executable paths cannot be empty');
+    return {
+      file,
+      mode: mode as DetectionMode,
+      motionThreshold: parseThreshold(values['motion-threshold']),
+      audioThreshold: parseThreshold(values['audio-threshold']),
+      marginBefore: duration(values['margin-before'] ?? '0s', false),
+      marginAfter: duration(values['margin-after'] ?? '0s', false),
+      minCut: duration(values['min-cut'] ?? '0s', true),
+      minClip: duration(values['min-clip'] ?? '0s', true),
+      ...(values['audio-stream'] === undefined
+        ? {}
+        : { audioStream: integer(values['audio-stream'], 0) }),
+      ...(region === undefined ? {} : { region }),
+      width: integer(values.width ?? '400', 1),
+      blur,
+      ffmpeg: values.ffmpeg ?? 'ffmpeg',
+      ffprobe: values.ffprobe ?? 'ffprobe',
+      noCache: values['no-cache'] ?? false,
+    };
+  } catch (error) {
+    throw new UsageError(error instanceof Error ? error.message : String(error));
+  }
+}
+
+/** Analyze and build the native JSON report; no video or report files are written. */
+export async function analyzeDryRun(request: DryRunRequest, version: string): Promise<Report> {
+  const path = resolve(request.file);
+  const before = await lstat(path);
+  if (!before.isFile() || !['.mp4', '.mkv', '.mov', '.webm'].includes(extname(path).toLowerCase()))
+    throw new Error('Input must be a regular MP4/MKV/MOV/WebM file');
+  const video = (await probeMedia(path, request.ffprobe)).videos[0];
+  if (video === undefined) throw new Error('Input has no video stream');
+  const timebase = makeSaneTimebase(video.avgFrameRate);
+  const fps = rationalToFloat(timebase);
+  const result = await detectMedia(path, {
+    mode: request.mode,
+    motionThreshold: request.motionThreshold,
+    audioThreshold: request.audioThreshold,
+    marginBefore: durationToFrames(request.marginBefore, fps),
+    marginAfter: durationToFrames(request.marginAfter, fps),
+    minCut: durationToFrames(request.minCut, fps),
+    minClip: durationToFrames(request.minClip, fps),
+    ...(request.audioStream === undefined ? {} : { audioStream: request.audioStream }),
+    ...(request.region === undefined ? {} : { region: request.region }),
+    width: request.width,
+    blur: request.blur,
+    ffmpeg: request.ffmpeg,
+    ffprobe: request.ffprobe,
+    cache: { enabled: !request.noCache },
+  });
+  const after = await lstat(path);
+  if (
+    before.ino !== after.ino ||
+    before.size !== after.size ||
+    before.mtimeMs !== after.mtimeMs ||
+    result.timebase.num !== timebase.num ||
+    result.timebase.den !== timebase.den
+  )
+    throw new Error('Input changed during analysis');
+  const settings: Record<string, SettingValue> = {
+    motion_threshold_unorm16: result.settings.motionThreshold,
+    audio_threshold_unorm16: result.settings.audioThreshold,
+    margin_before_frames: result.settings.marginBefore,
+    margin_after_frames: result.settings.marginAfter,
+    min_cut_frames: result.settings.minCut,
+    min_clip_frames: result.settings.minClip,
+    audio_state: result.audioState,
+    cache_enabled: !request.noCache,
+    ffmpeg_version: (await runCapture(request.ffmpeg, ['-version'])).split(/\r?\n/)[0] ?? '',
+    ffprobe_version: (await runCapture(request.ffprobe, ['-version'])).split(/\r?\n/)[0] ?? '',
+  };
+  for (const [key, value] of Object.entries(result.analysisSettings)) settings[key] = value ?? null;
+  settings.crop_x = result.crop?.x ?? null;
+  settings.crop_y = result.crop?.y ?? null;
+  settings.crop_width = result.crop?.width ?? null;
+  settings.crop_height = result.crop?.height ?? null;
+  return buildReport({
+    tool: { name: PACKAGE_NAME, version },
+    path: request.file,
+    totalFrames: result.frameCount,
+    timebase: result.timebase,
+    mode: { requested: result.requestedMode, used: result.effectiveMode },
+    settings,
+    kept: result.kept,
+    warnings: result.warnings,
+  });
+}
+
+export interface DryRunIO {
+  readonly stdout: (text: string) => void;
+  readonly stderr: (text: string) => void;
+}
+
+/** Usage errors exit 2, execution errors exit 1; only successful JSON goes to stdout. */
+export async function runDryRunCli(
+  args: string[],
+  version: string,
+  io: DryRunIO,
+  analyze: typeof analyzeDryRun = analyzeDryRun,
+): Promise<number> {
+  try {
+    if (args.some((arg) => arg === '--help' || arg === '-h')) {
+      let help = false;
+      try {
+        help = parseDryRunOptions(args).values.help === true;
+      } catch (error) {
+        throw new UsageError(error instanceof Error ? error.message : String(error));
+      }
+      if (help) {
+        io.stdout(helpText(version));
+        return 0;
+      }
+    }
+    const request = parseDryRunArguments(args);
+    const report = await analyze(request, version);
+    io.stderr(`Mode: ${report.mode.requested} -> ${report.mode.used}\n`);
+    for (const warning of report.warnings) io.stderr(`[${warning.code}] ${warning.message}\n`);
+    io.stdout(reportToJson(report));
+    return 0;
+  } catch (error) {
+    io.stderr(`${error instanceof Error ? error.message : String(error)}\n`);
+    return error instanceof UsageError ? 2 : 1;
+  }
+}
