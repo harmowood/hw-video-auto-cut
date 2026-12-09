@@ -6,7 +6,7 @@ import { runCapture } from '../adapters/process.js';
 import { parseRegion, type Region } from '../core/region.js';
 import { makeSaneTimebase, rationalToFloat } from '../core/timebase.js';
 import { durationToFrames, parseDuration, parseThreshold, type Duration } from '../core/units.js';
-import { PACKAGE_NAME } from '../core/version.js';
+import { helpText, PACKAGE_NAME } from '../core/version.js';
 import type { DetectionMode } from '../detection/detect.js';
 import { detectMedia } from '../detection/media.js';
 import { buildReport, reportToJson, type Report, type SettingValue } from '../report/report.js';
@@ -33,34 +33,39 @@ export interface DryRunRequest {
   readonly audioLowpassHz?: number;
 }
 
+function parseDryRunOptions(args: string[]) {
+  return parseArgs({
+    args,
+    allowPositionals: true,
+    tokens: true,
+    options: {
+      help: { type: 'boolean', short: 'h' },
+      'dry-run': { type: 'boolean' },
+      'no-cache': { type: 'boolean' },
+      mode: { type: 'string' },
+      'motion-threshold': { type: 'string' },
+      'audio-threshold': { type: 'string' },
+      'margin-before': { type: 'string' },
+      'margin-after': { type: 'string' },
+      'min-cut': { type: 'string' },
+      'min-clip': { type: 'string' },
+      'audio-stream': { type: 'string' },
+      'audio-highpass': { type: 'string' },
+      'audio-lowpass': { type: 'string' },
+      region: { type: 'string' },
+      width: { type: 'string' },
+      blur: { type: 'string' },
+      ffmpeg: { type: 'string' },
+      ffprobe: { type: 'string' },
+      report: { type: 'string' },
+    },
+  });
+}
+
 /** Strict parsing before touching media or external tools. */
 export function parseDryRunArguments(args: string[]): DryRunRequest {
   try {
-    const { values, positionals, tokens } = parseArgs({
-      args,
-      allowPositionals: true,
-      tokens: true,
-      options: {
-        'dry-run': { type: 'boolean' },
-        'no-cache': { type: 'boolean' },
-        mode: { type: 'string' },
-        'motion-threshold': { type: 'string' },
-        'audio-threshold': { type: 'string' },
-        'margin-before': { type: 'string' },
-        'margin-after': { type: 'string' },
-        'min-cut': { type: 'string' },
-        'min-clip': { type: 'string' },
-        'audio-stream': { type: 'string' },
-        'audio-highpass': { type: 'string' },
-        'audio-lowpass': { type: 'string' },
-        region: { type: 'string' },
-        width: { type: 'string' },
-        blur: { type: 'string' },
-        ffmpeg: { type: 'string' },
-        ffprobe: { type: 'string' },
-        report: { type: 'string' },
-      },
-    });
+    const { values, positionals, tokens } = parseDryRunOptions(args);
     const seen = new Set<string>();
     for (const token of tokens) {
       if (token.kind !== 'option') continue;
@@ -226,6 +231,18 @@ export async function runDryRunCli(
   analyze: typeof analyzeDryRun = analyzeDryRun,
 ): Promise<number> {
   try {
+    if (args.some((arg) => arg === '--help' || arg === '-h')) {
+      let help = false;
+      try {
+        help = parseDryRunOptions(args).values.help === true;
+      } catch (error) {
+        throw new UsageError(error instanceof Error ? error.message : String(error));
+      }
+      if (help) {
+        io.stdout(helpText(version));
+        return 0;
+      }
+    }
     const request = parseDryRunArguments(args);
     const report = await analyze(request, version);
     io.stderr(`Mode: ${report.mode.requested} -> ${report.mode.used}\n`);
