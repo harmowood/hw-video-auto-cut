@@ -27,6 +27,7 @@ export interface AudioStreamInfo {
 export interface MediaInfo {
   readonly videos: readonly VideoStreamInfo[];
   readonly audios: readonly AudioStreamInfo[];
+  readonly startTime?: number;
   readonly durationSeconds: number | undefined;
 }
 
@@ -43,7 +44,7 @@ interface ProbeStream {
 
 interface ProbeOutput {
   streams?: ProbeStream[];
-  format?: { duration?: string };
+  format?: { duration?: string; start_time?: string };
 }
 
 function numberOr(text: string | undefined, fallback: number): number {
@@ -85,7 +86,12 @@ export async function probeMedia(file: string, ffprobe = 'ffprobe'): Promise<Med
     }
   }
   const duration = Number(data.format?.duration);
-  return { videos, audios, durationSeconds: Number.isFinite(duration) ? duration : undefined };
+  return {
+    videos,
+    audios,
+    startTime: numberOr(data.format?.start_time, 0),
+    durationSeconds: Number.isFinite(duration) ? duration : undefined,
+  };
 }
 
 /**
