@@ -51,6 +51,7 @@ export async function detectMedia(file: string, options: MediaDetectionOptions) 
           ...params,
           videoStream: video.index,
           startSeconds: video.startTime,
+          // Keep these defaults in sync with motionLevels. Resolved values are part of the key.
           width: options.width ?? 400,
           blur: options.blur ?? 9,
           crop: crop ?? null,
