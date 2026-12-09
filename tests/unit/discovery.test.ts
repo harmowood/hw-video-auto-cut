@@ -130,6 +130,15 @@ describe('input discovery and output planning', () => {
     expect(await readFile(join(input, 'auto-cut', 'first.cut.mp4'), 'utf8')).toBe('source bytes');
   });
 
+  it('allows a single source to use its own directory for output', async () => {
+    const path = join(input, 'clip.mp4');
+    await put(path);
+    expect(await discoverInputs(path, { outputDirectory: input })).toEqual({
+      jobs: [{ input: path, output: join(input, 'clip.cut.mp4') }],
+      failures: [],
+    });
+  });
+
   it('rejects an output directory equal to or above the source root', async () => {
     await put(join(input, 'clip.mp4'));
     for (const outputDirectory of [input, work]) {

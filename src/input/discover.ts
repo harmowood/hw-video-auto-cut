@@ -92,7 +92,7 @@ export async function discoverInputs(
       if (!missing(error)) throw error;
     }
     // An output ancestor would exclude the entire input tree (or place output among sources).
-    if (inside(sourceRoot, outputRoot))
+    if (directory && inside(sourceRoot, outputRoot))
       throw new Error('Output directory must not equal or contain the input directory');
   } catch (error) {
     fail(argument, 'unsafe-output', error);
