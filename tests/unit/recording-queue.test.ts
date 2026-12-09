@@ -56,6 +56,7 @@ it('recognizes its own output but reports pre-existing output collisions', async
     for (const name of ['a.mp4', 'b.mp4', 'z.mp4']) await writeFile(join(directory, name), name);
     await writeFile(join(out, 'b.cut.mp4'), 'existing');
     const failures: string[] = [];
+    const existing: string[] = [];
     const jobs: string[] = [];
     let polls = 0;
     await watchRecordings(directory, {
@@ -64,7 +65,7 @@ it('recognizes its own output but reports pre-existing output collisions', async
       isComplete: (path) => {
         if (basename(path) === 'z.mp4') {
           if (++polls === 3) abort.abort();
-          return Promise.resolve(false);
+          return Promise.reject(new Error('completion unavailable'));
         }
         return Promise.resolve(true);
       },
@@ -72,13 +73,17 @@ it('recognizes its own output but reports pre-existing output collisions', async
         jobs.push(basename(job.input));
         await writeFile(job.output, 'rendered');
       },
+      onExistingOutput: (path) => {
+        existing.push(basename(path));
+      },
       onFailure: (path) => {
         failures.push(basename(path));
       },
     });
     expect(polls).toBe(3);
     expect(jobs).toEqual(['a.mp4']);
-    expect(failures).toEqual(['b.mp4']);
+    expect(existing).toEqual(['b.mp4']);
+    expect(failures).toEqual(['z.mp4']);
   } finally {
     clearTimeout(timer);
     await rm(directory, { recursive: true, force: true });

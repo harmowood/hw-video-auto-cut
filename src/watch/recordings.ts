@@ -7,6 +7,8 @@ export interface RecordingQueueOptions extends DiscoveryOptions {
   /** Confirm that the recorder has completed this exact source, e.g. from a recorder event. */
   readonly isComplete: (path: string) => Promise<boolean>;
   readonly process: (job: InputJob, signal?: AbortSignal) => Promise<void>;
+  /** Reports a pre-existing output once while the collision persists. */
+  readonly onExistingOutput?: (path: string, output: string) => void;
   readonly onFailure: (path: string, reason: unknown) => void;
   readonly signal?: AbortSignal;
 }
@@ -57,13 +59,15 @@ export async function watchRecordings(
         }
       }
       const key = JSON.stringify([failure.path, failure.code, failure.message]);
-      if (!previousFailures.has(key)) onFailure(failure.path, failure.message);
+      if (!previousFailures.has(key)) {
+        if (failure.existingOutput === undefined) onFailure(failure.path, failure.message);
+        else options.onExistingOutput?.(failure.path, failure.existingOutput);
+      }
       failures.add(key);
     }
     for (const path of published.keys()) {
       if (!retained.has(path)) published.delete(path);
     }
-    previousFailures = failures;
     for (const job of discovery.jobs) {
       if (signal?.aborted) return;
       let version: string | undefined;
@@ -81,10 +85,14 @@ export async function watchRecordings(
           published.set(job.input, { source: version, output: job.output, version: outputVersion });
       } catch (error) {
         if (signal?.aborted) return;
-        onFailure(job.input, error);
+        const message = error instanceof Error ? error.message : String(error);
+        const key = JSON.stringify([job.input, version, message]);
+        if (!previousFailures.has(key)) onFailure(job.input, error);
+        failures.add(key);
       }
     }
     previous = snapshot;
+    previousFailures = failures;
     for (const path of attempted.keys()) {
       if (!snapshot.has(path)) attempted.delete(path);
     }
