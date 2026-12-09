@@ -75,7 +75,10 @@ export function buildEdl(
     throw new Error('Invalid EDL source length');
   validateIntervals(intervals, totalFrames);
   if (intervals.length === 0) throw new Error('No kept intervals to export as EDL');
-  if (intervals.length > 999) throw new Error('CMX 3600 export is limited to 999 events');
+  if (intervals.length > 999)
+    throw new Error(
+      'CMX 3600 export is limited to 999 events. Try increasing --min-cut or --min-clip to reduce the event count.',
+    );
   const sourcePath = comment(source);
   const clip = comment(basename(sourcePath));
   const title = comment(options.title ?? clip);
