@@ -10,6 +10,8 @@ Follows the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format and 
 
 #### Added
 
+- Filesystem input discovery and output preflight: recursive selection, generated/output exclusions, relative output structure, canonical collision checks and per-file failures (#6; CLI/stream validation/rendering pending).
+
 - Detection modes (`motion`, `audio`, `combined`, `auto`) with silent-audio protection, track selection, structured results and warnings; CLI/report wiring remains pending (#5).
 
 - Initial documents (README, AGENTS, CLAUDE, CONTRIBUTING, SECURITY, THIRD_PARTY_NOTICES)
@@ -38,6 +40,8 @@ Follows the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format and 
 ### [Unreleased]
 
 #### Added
+
+- 入力探索と出力計画。再帰探索、生成物・出力先の除外、相対構造、実パスに基づく衝突検出、ファイル別の失敗に対応(#6。CLI・ストリーム検証・書き出しは未実装)。
 
 - 検出モード(`motion`、`audio`、`combined`、`auto`)。無音時の保護、音声トラック指定、構造化した結果・警告。CLI・レポート接続は未実装(#5)。
 
