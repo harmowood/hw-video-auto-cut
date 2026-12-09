@@ -175,9 +175,15 @@ export async function analyzeDryRun(request: DryRunRequest, version: string): Pr
     result.timebase.den !== timebase.den
   )
     throw new Error('Input changed during analysis');
-  const keep = resolveManualRanges(request.keep ?? [], result.timebase, result.frameCount);
-  const cut = resolveManualRanges(request.cut ?? [], result.timebase, result.frameCount);
-  const manualMask = applyManualOverrides(result.mask, keep, cut);
+  const { keep, cut, manualMask } = (() => {
+    try {
+      const keep = resolveManualRanges(request.keep ?? [], result.timebase, result.frameCount);
+      const cut = resolveManualRanges(request.cut ?? [], result.timebase, result.frameCount);
+      return { keep, cut, manualMask: applyManualOverrides(result.mask, keep, cut) };
+    } catch (error) {
+      throw new UsageError(error instanceof Error ? error.message : String(error));
+    }
+  })();
   const settings: Record<string, SettingValue> = {
     motion_threshold_unorm16: result.settings.motionThreshold,
     audio_threshold_unorm16: result.settings.audioThreshold,
