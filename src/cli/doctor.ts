@@ -1,4 +1,3 @@
-import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { diagnoseTool } from '../adapters/ffmpeg-doctor.js';
 
@@ -23,7 +22,7 @@ export async function runDoctor(args: string[]): Promise<number> {
       const path = flag ?? env;
       if (path === undefined) return fallback;
       if (path.trim() === '') throw new Error(`Executable path for ${fallback} cannot be empty.`);
-      return resolve(path);
+      return path;
     };
     ffmpeg = explicit(values.ffmpeg?.[0], process.env['HWVAC_FFMPEG'], 'ffmpeg');
     ffprobe = explicit(values.ffprobe?.[0], process.env['HWVAC_FFPROBE'], 'ffprobe');
@@ -41,6 +40,7 @@ export async function runDoctor(args: string[]): Promise<number> {
     console.log(
       `${status} ${result.tool} (${result.executable})${result.version === undefined ? '' : ` ${result.version}`}`,
     );
+    for (const warning of result.warnings) console.error(`Warning: ${warning}`);
     for (const problem of result.problems) console.error(problem);
   }
   if (results.every((result) => result.problems.length === 0)) return 0;

@@ -7,6 +7,7 @@ export interface ToolDiagnosis {
   readonly tool: 'ffmpeg' | 'ffprobe';
   readonly executable: string;
   readonly version?: string;
+  readonly warnings: string[];
   readonly problems: string[];
 }
 
@@ -25,14 +26,17 @@ export async function diagnoseTool(
   executable: string,
   capture = runCapture,
 ): Promise<ToolDiagnosis> {
+  const warnings: string[] = [];
   const problems: string[] = [];
   let version: string | undefined;
   try {
     const banner = await capture(executable, ['-version']);
     version = new RegExp(`^${tool} version[ \t]+(\\S+)`, 'm').exec(banner)?.[1];
     const release = /^n?(\d+)\.(\d+)(?=$|[.\s+-])/.exec(version ?? '');
-    if (release === null) {
-      problems.push('Cannot identify a numbered release. Use version 6.1 or newer.');
+    if (version === undefined) {
+      problems.push(`Output does not identify itself as ${tool}.`);
+    } else if (release === null) {
+      warnings.push('Cannot verify the minimum 6.1 version for this unnumbered build.');
     } else {
       const major = Number(release[1]);
       const minor = Number(release[2]);
@@ -59,5 +63,5 @@ export async function diagnoseTool(
   } catch (error) {
     problems.push(`Probe failed: ${error instanceof Error ? error.message : String(error)}`);
   }
-  return { tool, executable, ...(version === undefined ? {} : { version }), problems };
+  return { tool, executable, ...(version === undefined ? {} : { version }), warnings, problems };
 }

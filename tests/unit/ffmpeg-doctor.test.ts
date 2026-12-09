@@ -51,7 +51,7 @@ describe('FFmpeg dependency diagnosis', () => {
     ]);
   });
 
-  it.each(['ffprobe version 6.0.9', 'ffmpeg version 7.1', 'ffprobe version N-1234-gabc'])(
+  it.each(['ffprobe version 6.0.9', 'ffmpeg version 7.1'])(
     'rejects an old or unidentifiable probe banner %s',
     async (banner) => {
       const capture = probe({ '-version': banner });
@@ -65,6 +65,22 @@ describe('FFmpeg dependency diagnosis', () => {
     expect((await diagnoseTool('ffprobe', 'ffprobe', capture)).problems).toEqual([]);
     expect(capture).toHaveBeenCalledTimes(1);
   });
+
+  it.each(['N-118000-g123', '2025-01-15-git-123-full_build'])(
+    'checks capabilities of unnumbered FFmpeg build %s',
+    async (version) => {
+      const capture = probe({
+        ...fixtures,
+        '-version': `ffmpeg version ${version}`,
+        '-encoders': '',
+      });
+      expect(await diagnoseTool('ffmpeg', 'ffmpeg7', capture)).toMatchObject({
+        warnings: [expect.stringContaining('minimum 6.1')],
+        problems: ['Missing encoder libx264.', 'Missing encoder aac.'],
+      });
+      expect(capture).toHaveBeenCalledWith('ffmpeg7', ['-hide_banner', '-encoders']);
+    },
+  );
 
   it('reports a process failure', async () => {
     const capture = () => Promise.reject(new Error('spawn ENOENT'));
