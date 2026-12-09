@@ -7,6 +7,9 @@ import type { Interval } from '../core/intervals.js';
 import type { Rational } from '../core/timebase.js';
 import { buildRenderGraph } from './graph.js';
 
+const hardwareEncoders = ['h264_nvenc', 'h264_videotoolbox', 'h264_qsv', 'h264_amf'] as const;
+type HardwareEncoder = (typeof hardwareEncoders)[number];
+
 export interface RenderOptions {
   readonly timebase: Rational;
   readonly totalFrames: number;
@@ -15,6 +18,7 @@ export interface RenderOptions {
   readonly audioStream?: number;
   readonly fadeSeconds?: number;
   readonly signal?: AbortSignal;
+  readonly hardwareEncoding?: { readonly encoder: HardwareEncoder; readonly bitrateKbps: number };
 }
 
 async function encode(executable: string, args: string[], signal?: AbortSignal): Promise<void> {
@@ -42,6 +46,17 @@ async function encode(executable: string, args: string[], signal?: AbortSignal):
   });
 }
 
+export function videoEncodingArgs(hardware: RenderOptions['hardwareEncoding']): string[] {
+  if (hardware === undefined)
+    return ['-c:v', 'libx264', '-preset', 'fast', '-crf', '18', '-pix_fmt', 'yuv420p'];
+  if (!hardwareEncoders.includes(hardware.encoder))
+    throw new Error('Unsupported hardware H.264 encoder');
+  if (!Number.isSafeInteger(hardware.bitrateKbps) || hardware.bitrateKbps <= 0)
+    throw new Error('Hardware bitrate must be a positive integer in kbps');
+  // NV12 has the same 8-bit 4:2:0 sampling and is accepted by the hardware paths.
+  return ['-c:v', hardware.encoder, '-b:v', `${String(hardware.bitrateKbps)}k`, '-pix_fmt', 'nv12'];
+}
+
 function normalizedSar(value: string | undefined): string {
   return value === undefined || value === '0:1' || value === 'N/A' ? '1:1' : value;
 }
@@ -54,6 +69,7 @@ export async function renderVideo(
   options: RenderOptions,
 ) {
   options.signal?.throwIfAborted();
+  const encodingArgs = videoEncodingArgs(options.hardwareEncoding);
   if (extname(output).toLowerCase() !== '.mp4') throw new Error('Output must use .mp4');
   const source = await realpath(input);
   const sourceInfo = await lstat(source);
@@ -126,14 +142,7 @@ export async function renderVideo(
           '-map',
           '[vout]',
           ...(audio === undefined ? [] : ['-map', '[aout]', '-c:a', 'aac']),
-          '-c:v',
-          'libx264',
-          '-preset',
-          'fast',
-          '-crf',
-          '18',
-          '-pix_fmt',
-          'yuv420p',
+          ...encodingArgs,
           '-r',
           `${String(options.timebase.num)}/${String(options.timebase.den)}`,
           '-fps_mode',

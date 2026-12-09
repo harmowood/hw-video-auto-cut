@@ -274,6 +274,17 @@ describe('safe video rendering', () => {
     await clean();
   });
 
+  it('rejects invalid hardware bitrate without publishing output', async () => {
+    await expect(
+      renderVideo(file('no-audio.mp4'), file('bad-rate.mp4'), kept, {
+        ...options,
+        hardwareEncoding: { encoder: 'h264_nvenc', bitrateKbps: 0 },
+      }),
+    ).rejects.toThrow('Hardware bitrate');
+    expect(await readdir(directory)).not.toContain('bad-rate.mp4');
+    await clean();
+  });
+
   it('renders a filter graph larger than the Windows command line limit', async () => {
     const source = file('many-cuts.mkv');
     const count = 450;

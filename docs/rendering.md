@@ -27,3 +27,9 @@ Refs #7。`src/render/render.ts` の `renderVideo(input, output, kept, options)`
 `signal` で中断できます。エンコード中の中断では FFmpeg の終了を待ってから一時フォルダーを削除します。段階間と公開前にも中断を確認しますが、メタデータ検査・出力検証は、完了まで中断が反映されない場合があります。通常の失敗・中断は `finally` で一時ファイルを削除します。強制終了・停電・ファイルシステム障害・悪意ある同時のフォルダー置換では後片付けができない場合があり、敵対的な同時変更に対するサンドボックスではありません。権限・容量不足・ツール不在・リンク非対応などの OS エラーは診断付きで伝え、元動画の削除・上書きは行いません。
 
 生成素材で、映像・音声のカット、音声なし、音声選択、遅延音声の同期、全保持・全除外、既存出力保護、同時公開、エンコーダー起動失敗、エンコード中の中断、HDR/VFR 拒否、NTSC・ピクセル比の維持を検証します。長尺・4K・実機検証(#16)、追加音声トラック、音声時刻の不連続、メタデータ・字幕・添付、CLI 接続、レポート保存、空き容量の事前確認、利用者向けエラー分類は残作業です。既存 CI は Windows/Linux 対象で、macOS CI は無効です。
+
+## Hardware encoding / ハードウェアエンコード
+
+API callers can set `hardwareEncoding: { encoder: 'h264_nvenc', bitrateKbps: 6000 }`. Choose an encoder supported by the local FFmpeg build, device and driver. Accepted names are `h264_nvenc`, `h264_videotoolbox`, `h264_qsv` and `h264_amf`. The bitrate is explicit and measured in kilobits per second. Encoding failure leaves the destination unpublished. The default encoder is libx264. Hardware output needs testing on the corresponding devices. Smart cutting remains open in #47.
+
+APIでは `hardwareEncoding: { encoder: 'h264_nvenc', bitrateKbps: 6000 }` のように指定できます。`h264_nvenc`、`h264_videotoolbox`、`h264_qsv`、`h264_amf` のうち、FFmpegビルド・デバイス・ドライバーが対応するものを選び、ビットレートをkbpsで明示します。エンコードに失敗した場合は出力を公開しません。既定はlibx264です。ハードウェア出力は対応実機での確認が必要で、スマートカットは #47 に残ります。
