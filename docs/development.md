@@ -132,6 +132,6 @@ Use Node.js 26.14.0 or a newer Node 26 release supporting `--build-sea`, run `np
 
 Node.js 26.14.0 以降の `--build-sea` 対応版を使い、`npm ci` の後に `npm run build:standalone` を実行します。esbuildで現在のCLIをまとめ、Node実行ファイルに埋め込んだ後、一時ディレクトリから `--version` を実行して確認します。出力はビルド環境のOS・CPU向けに `tmp/standalone/` に作ります。npmの配布は引き続き通常のJavaScript版で、FFmpeg・ffprobeは外部ツールです。
 
-The smoke check has been verified on Linux x64. Windows and macOS builds, platform signing, notarization and release uploads remain #51 work.
+CI builds and smoke-tests the standalone executable on Linux x64 and Windows x64 with Node.js 26. macOS builds, platform signing, notarization and release uploads remain #51 work.
 
-起動確認はLinux x64で実施済みです。Windows・macOSのビルド、各OS向けの署名・公証、リリースへのアップロードは #51 の残作業です。
+CIではNode.js 26でLinux x64とWindows x64向けの実行ファイルをビルドし、起動を確認します。macOSのビルド、各OS向けの署名・公証、リリースへのアップロードは #51 の残作業です。
