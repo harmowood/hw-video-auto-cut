@@ -7,7 +7,7 @@ import { runCapture } from '../adapters/process.js';
 import { parseRegion, type Region } from '../core/region.js';
 import { makeSaneTimebase, rationalToFloat } from '../core/timebase.js';
 import { durationToFrames, parseDuration, parseThreshold, type Duration } from '../core/units.js';
-import { PACKAGE_NAME } from '../core/version.js';
+import { helpText, PACKAGE_NAME } from '../core/version.js';
 import type { DetectionMode } from '../detection/detect.js';
 import { detectMedia } from '../detection/media.js';
 import { buildReport, reportToJson, type Report, type SettingValue } from '../report/report.js';
@@ -39,6 +39,7 @@ function parseDryRunOptions(args: string[]) {
     allowPositionals: true,
     tokens: true,
     options: {
+      help: { type: 'boolean', short: 'h' },
       'dry-run': { type: 'boolean' },
       'no-cache': { type: 'boolean' },
       config: { type: 'string' },
@@ -215,6 +216,18 @@ export async function runDryRunCli(
   analyze: typeof analyzeDryRun = analyzeDryRun,
 ): Promise<number> {
   try {
+    if (args.some((arg) => arg === '--help' || arg === '-h')) {
+      let help = false;
+      try {
+        help = parseDryRunOptions(args).values.help === true;
+      } catch (error) {
+        throw new UsageError(error instanceof Error ? error.message : String(error));
+      }
+      if (help) {
+        io.stdout(helpText(version));
+        return 0;
+      }
+    }
     let request: DryRunRequest;
     try {
       const config = parseDryRunOptions(args).values.config;
