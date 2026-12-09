@@ -49,7 +49,9 @@ export function reportToHtml(report: Report, images: readonly BoundaryImage[] = 
         `<tr><td>${state(kept)}</td><td>${times(range)}</td><td>${String(range.start_frame)}–${String(range.end_frame)}</td></tr>`,
     )
     .join('');
-  const warnings = report.warnings.map(({ message }) => `<li>${escapeHtml(message)}</li>`).join('');
+  const warnings = report.warnings
+    .map(({ code, message }) => `<li>[${escapeHtml(code)}] ${escapeHtml(message)}</li>`)
+    .join('');
   const thumbnails = images
     .map(({ frame, jpeg }) => {
       const second = framesToSeconds(frame, report.timebase).toFixed(3);

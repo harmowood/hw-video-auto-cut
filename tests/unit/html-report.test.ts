@@ -16,7 +16,7 @@ const report = buildReport({
 it('escapes filename and diagnostics and includes an offline preview', () => {
   const html = reportToHtml(report, [{ frame: 2, jpeg: Buffer.from([255, 216, 255]) }]);
   expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
-  expect(html).toContain('&lt;img src=x&gt;');
+  expect(html).toContain('[test] &lt;img src=x&gt;');
   expect(html).not.toContain('<script>');
   expect(html).toContain('data:image/jpeg;base64,/9j/');
   expect(html).toContain('33.3% removed');
