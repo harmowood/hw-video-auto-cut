@@ -20,6 +20,8 @@ Follows the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format and 
 
 - Detection now reuses raw motion/audio levels across threshold and margin changes, with decoder/stream/alignment-aware cache keys and an API bypass; `hwvac cache clear` removes entries (#41).
 
+- Safe rendering API for SDR/CFR input: H.264/AAC MP4 cuts, validated private output, exclusive publication, source protection and cancellation cleanup (#7; CLI/HDR/VFR pending).
+
 - Detection modes (`motion`, `audio`, `combined`, `auto`) with silent-audio protection, track selection, structured results and warnings; CLI/report wiring remains pending (#5).
 
 - Initial documents (README, AGENTS, CLAUDE, CONTRIBUTING, SECURITY, THIRD_PARTY_NOTICES)
@@ -58,6 +60,8 @@ Follows the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format and 
 - 単一ファイルの `--dry-run` CLI。明示閾値、モード、時間指定、領域・音声選択、デコーダー版、`--no-cache` を指定しJSONレポートを返す(#8。動画出力・一括CLIは未接続)。
 
 - 検出処理で動き・音声の生レベルを再利用し、閾値・余白の変更で再解析を省く。デコーダー・ストリーム・時刻差を含むキャッシュキー、API での無効化、`hwvac cache clear` による削除に対応(#41)。
+
+- SDR・固定 FPS 向けの安全な書き出し API。H.264/AAC MP4 のカット、一時出力の検証、排他的な公開、入力保護、中断時の後片付けに対応(#7。CLI・HDR・VFR は残作業)。
 
 - 検出モード(`motion`、`audio`、`combined`、`auto`)。無音時の保護、音声トラック指定、構造化した結果・警告。CLI・レポート接続は未実装(#5)。
 

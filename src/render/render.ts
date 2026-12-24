@@ -1,0 +1,212 @@
+import { spawn } from 'node:child_process';
+import { link, lstat, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
+import { basename, dirname, extname, join, resolve } from 'node:path';
+import { probeMedia, probeVideoTiming } from '../adapters/ffprobe.js';
+import { runCapture } from '../adapters/process.js';
+import type { Interval } from '../core/intervals.js';
+import type { Rational } from '../core/timebase.js';
+import { buildRenderGraph } from './graph.js';
+
+export interface RenderOptions {
+  readonly timebase: Rational;
+  readonly totalFrames: number;
+  readonly ffmpeg?: string;
+  readonly ffprobe?: string;
+  readonly audioStream?: number;
+  readonly fadeSeconds?: number;
+  readonly signal?: AbortSignal;
+}
+
+async function encode(executable: string, args: string[], signal?: AbortSignal): Promise<void> {
+  signal?.throwIfAborted();
+  const child = spawn(executable, args, {
+    stdio: ['ignore', 'ignore', 'pipe'],
+    windowsHide: true,
+    ...(signal === undefined ? {} : { signal }),
+  });
+  let error: Error | undefined;
+  let stderr = '';
+  child.stderr.on('data', (chunk: Buffer) => {
+    stderr = (stderr + chunk.toString('utf8')).slice(-2000);
+  });
+  await new Promise<void>((resolve, reject) => {
+    // Wait for close even after abort/error, so cleanup never races a still-writing child.
+    child.on('error', (value) => {
+      error = value;
+    });
+    child.on('close', (code) => {
+      if (error !== undefined) reject(error);
+      else if (code !== 0) reject(new Error(`FFmpeg failed (${String(code)}): ${stderr}`));
+      else resolve();
+    });
+  });
+}
+
+function normalizedSar(value: string | undefined): string {
+  return value === undefined || value === '0:1' || value === 'N/A' ? '1:1' : value;
+}
+
+/** Encode and validate privately, then publish via an exclusive hard link (never overwrite). */
+export async function renderVideo(
+  input: string,
+  output: string,
+  intervals: readonly Interval[],
+  options: RenderOptions,
+) {
+  options.signal?.throwIfAborted();
+  if (extname(output).toLowerCase() !== '.mp4') throw new Error('Output must use .mp4');
+  const source = await realpath(input);
+  const sourceInfo = await lstat(source);
+  if (!sourceInfo.isFile()) throw new Error('Input must be a regular file');
+  const outputParent = await realpath(dirname(resolve(output)));
+  const target = join(outputParent, basename(output));
+  if (source === target) throw new Error('Output must not be the input');
+  try {
+    await lstat(target);
+    throw new Error('Output already exists; refusing to overwrite');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+  }
+  const media = await probeMedia(source, options.ffprobe);
+  const video = media.videos[0];
+  if (video === undefined) throw new Error('No video stream');
+  if (
+    video.pixFmt !== 'yuv420p' ||
+    video.colorTransfer === 'smpte2084' ||
+    video.colorTransfer === 'arib-std-b67'
+  )
+    throw new Error('Only SDR yuv420p video is supported; HDR requires separate handling');
+  const fps = options.timebase.num / options.timebase.den;
+  if (!(Number.isFinite(fps) && fps > 0)) throw new Error('Invalid timebase');
+  const timing = await probeVideoTiming(source, fps, video.startTime, options.ffprobe);
+  if (!timing.constantFrameRate)
+    throw new Error(
+      'Variable frame rate or mismatched timebase is not supported for rendering. For VFR input, convert a copy to CFR, then analyze it again.',
+    );
+  if (timing.frameCount !== options.totalFrames)
+    throw new Error('Source length does not match the supplied frame count');
+  const audioIndex = options.audioStream ?? 0;
+  if (!Number.isSafeInteger(audioIndex) || audioIndex < 0)
+    throw new Error('Invalid audio stream index');
+  const audio = media.audios[audioIndex];
+  if (options.audioStream !== undefined && audio === undefined)
+    throw new Error('Selected audio stream does not exist');
+  const graph = buildRenderGraph(intervals, options.timebase, {
+    totalFrames: options.totalFrames,
+    ...(options.fadeSeconds === undefined ? {} : { fadeSeconds: options.fadeSeconds }),
+    ...(audio === undefined
+      ? {}
+      : {
+          audio: {
+            index: audioIndex,
+            offsetSeconds: audio.startTime - video.startTime,
+            sampleRate: audio.sampleRate,
+          },
+        }),
+  });
+  options.signal?.throwIfAborted();
+  const temporaryDirectory = await mkdtemp(join(outputParent, '.hwvac-'));
+  const temporary = join(temporaryDirectory, 'output.mp4');
+  const ffmpeg = options.ffmpeg ?? 'ffmpeg';
+  try {
+    const graphFile = join(temporaryDirectory, 'filters.txt');
+    await writeFile(graphFile, graph.graph);
+    const encodeWithGraph = (graphOption: string) =>
+      encode(
+        ffmpeg,
+        [
+          '-v',
+          'error',
+          '-nostdin',
+          '-n',
+          '-i',
+          source,
+          graphOption,
+          graphFile,
+          '-map',
+          '[vout]',
+          ...(audio === undefined ? [] : ['-map', '[aout]', '-c:a', 'aac']),
+          '-c:v',
+          'libx264',
+          '-preset',
+          'fast',
+          '-crf',
+          '18',
+          '-pix_fmt',
+          'yuv420p',
+          '-r',
+          `${String(options.timebase.num)}/${String(options.timebase.den)}`,
+          '-fps_mode',
+          'cfr',
+          '-movflags',
+          '+faststart',
+          temporary,
+        ],
+        options.signal,
+      );
+    try {
+      await encodeWithGraph('-/filter_complex');
+    } catch (error) {
+      // Older FFmpeg releases support only the dedicated script option.
+      if (
+        !(error instanceof Error) ||
+        !error.message.includes("Unrecognized option '/filter_complex'")
+      )
+        throw error;
+      await encodeWithGraph('-filter_complex_script');
+    }
+    options.signal?.throwIfAborted();
+    const produced = await probeMedia(temporary, options.ffprobe);
+    const outVideo = produced.videos[0];
+    if (
+      outVideo === undefined ||
+      outVideo.codec !== 'h264' ||
+      outVideo.width !== video.width ||
+      outVideo.height !== video.height ||
+      normalizedSar(outVideo.sampleAspectRatio) !== normalizedSar(video.sampleAspectRatio) ||
+      produced.audios.length !== (audio === undefined ? 0 : 1) ||
+      (audio !== undefined &&
+        (produced.audios[0]?.codec !== 'aac' || produced.audios[0].channels !== audio.channels))
+    )
+      throw new Error('Output stream validation failed');
+    const outTiming = await probeVideoTiming(temporary, fps, outVideo.startTime, options.ffprobe);
+    if (!outTiming.constantFrameRate || outTiming.frameCount !== graph.keptFrames)
+      throw new Error('Output frame count validation failed');
+    // Decode the completed file before publishing, including the selected audio.
+    await runCapture(ffmpeg, ['-v', 'error', '-xerror', '-i', temporary, '-f', 'null', '-']);
+    options.signal?.throwIfAborted();
+    const currentSource = await lstat(source);
+    if (
+      currentSource.size !== sourceInfo.size ||
+      currentSource.mtimeMs !== sourceInfo.mtimeMs ||
+      currentSource.ino !== sourceInfo.ino
+    )
+      throw new Error('Source changed during rendering');
+    try {
+      await link(temporary, target);
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (
+        code === 'ENOTSUP' ||
+        code === 'EOPNOTSUPP' ||
+        code === 'ENOSYS' ||
+        code === 'EXDEV' ||
+        code === 'EPERM'
+      ) {
+        throw new Error(
+          'Cannot publish output with an exclusive hard link. Check permissions or choose an output filesystem that supports hard links.',
+          { cause: error },
+        );
+      }
+      throw error;
+    }
+    return {
+      output: target,
+      keptFrames: graph.keptFrames,
+      audioStream: audio?.index,
+      allKept: graph.keptFrames === options.totalFrames,
+    };
+  } finally {
+    await rm(temporaryDirectory, { recursive: true, force: true });
+  }
+}
