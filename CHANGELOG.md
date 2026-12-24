@@ -14,6 +14,8 @@ Follows the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format and 
 
 - Manual source-time `--keep`/`--cut` ranges in dry-run, applied after smoothing with conflict/bounds checks and rebuilt report mappings (#42; report apply/export pending).
 
+- Opt-in audio-analysis highpass/lowpass filters, dry-run flags, Nyquist validation, report parameters and filter-aware audio cache keys (#46; automatic threshold/BGM logic pending).
+
 - Single-file `--dry-run` CLI producing native JSON reports with explicit thresholds, modes, durations, crop/track selection, decoder versions and `--no-cache` (#8; video export/batch CLI pending).
 
 - Detection now reuses raw motion/audio levels across threshold and margin changes, with decoder/stream/alignment-aware cache keys and an API bypass; `hwvac cache clear` removes entries (#41).
@@ -50,6 +52,8 @@ Follows the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format and 
 - 最終dry-run区間から映像のみのCMX 3600 EDL出力(`--report edl`)。NDF・29.97 DFのフレーム時刻、制限・メタデータを検証(#45。編集ソフト読み込み・他形式は未検証・未対応)。
 
 - dry-runで元動画の手動範囲 `--keep`・`--cut` に対応。平滑化後に適用し、衝突・境界を検証してレポート時刻対応を再構築(#42。レポートからの再出力は残作業)。
+
+- 任意の音声解析highpass/lowpass、dry-run指定、ナイキスト検証、レポート条件、フィルターを含む音声キャッシュキー(#46。自動閾値・BGM判定は残作業)。
 
 - 単一ファイルの `--dry-run` CLI。明示閾値、モード、時間指定、領域・音声選択、デコーダー版、`--no-cache` を指定しJSONレポートを返す(#8。動画出力・一括CLIは未接続)。
 

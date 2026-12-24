@@ -12,6 +12,8 @@ This is a working single-file analysis command. **0.02/0.04 are examples, not ca
 
 Manual correction is available with repeatable `--keep` / `--cut` source ranges applied after smoothing; see [manual-overrides.md](manual-overrides.md).
 
+Optional audio-analysis highpass/lowpass cutoffs are documented in [audio-bandpass.md](audio-bandpass.md). They do not filter output audio.
+
 Supported options:
 
 - `--mode motion|audio|combined|auto`; explicit `--motion-threshold`, `--audio-threshold` accept fractions, percentages, or dB via the existing parser (`--audio-threshold=-28dB` for a negative value).
@@ -36,6 +38,8 @@ node dist/cli/index.js recording.mp4 --dry-run --mode auto --motion-threshold 0.
 単一ファイルを解析する、実装済みのコマンドです。**0.02/0.04 は例で、調整済みの推奨既定値ではありません**。実録画検証(#4、#16)までは両閾値の明示指定が必要です。モードの既定は `auto` です。既定でスキーマ版1のJSONを標準出力へ、選択モードと警告を標準エラーへ出します。`--report edl` は映像のみのCMX 3600を出します（[EDLの詳細](edl-export.md)）。必要なら標準出力を別のレポートパスへリダイレクトできますが、シェルのリダイレクトで入力を上書きしないよう注意してください。CLI自体は動画・レポートファイルを書きません。既定のキャッシュはレベルを保存しますが、`--no-cache` で読み書きとも省きます。
 
 平滑化後に適用する元動画の手動範囲を、複数の `--keep`・`--cut` で指定できます。[manual-overrides.md](manual-overrides.md) 参照。
+
+任意の音声解析highpass/lowpassは [audio-bandpass.md](audio-bandpass.md) を参照してください。出力音声をフィルターするものではありません。
 
 対応オプション:
 

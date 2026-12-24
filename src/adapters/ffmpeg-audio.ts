@@ -1,10 +1,11 @@
 // Derived from Auto-Editor 31.11.0 (commit 5a4a5ee992eb45afaebbdc798ef7cfebd180c33f), src/analyze/audio.nim (`loudness`).
 // Upstream license: Unlicense (public domain). See THIRD_PARTY_NOTICES.md.
-// Changes: Re-implemented: FFmpeg decodes to PCM through a pipe instead of libav, and the chunk peaks are computed in TypeScript. Optional sample-aligned timestamp offset trims or pads PCM.
+// Changes: Re-implemented: FFmpeg decodes to PCM through a pipe instead of libav, and the chunk peaks are computed in TypeScript. Optional sample-aligned timestamp offset trims or pads PCM; opt-in highpass/lowpass filters affect analysis only.
+import { audioAnalysisFilters, type AudioBandpassOptions } from '../core/audio-bandpass.js';
 import { spawn } from 'node:child_process';
 import { toUnorm16 } from '../core/units.js';
 
-export interface AudioLevelOptions {
+export interface AudioLevelOptions extends AudioBandpassOptions {
   readonly ffmpeg?: string;
   /** Index among the audio streams. */
   readonly audioStream?: number;
@@ -32,12 +33,9 @@ export async function audioLevels(file: string, options: AudioLevelOptions): Pro
   if (!Number.isFinite(options.offsetSeconds ?? 0)) throw new Error('Invalid audio offset');
   if (sampleRate <= 0 || channels <= 0) throw new Error('Invalid audio stream information');
   const offsetSamples = Math.round((options.offsetSeconds ?? 0) * sampleRate);
-  const alignment =
-    offsetSamples > 0
-      ? ['-af', `adelay=${String(offsetSamples)}S:all=1`]
-      : offsetSamples < 0
-        ? ['-af', `atrim=start_sample=${String(-offsetSamples)}`]
-        : [];
+  const filters = audioAnalysisFilters(options, sampleRate);
+  if (offsetSamples > 0) filters.push(`adelay=${String(offsetSamples)}S:all=1`);
+  else if (offsetSamples < 0) filters.push(`atrim=start_sample=${String(-offsetSamples)}`);
   const args = [
     '-v',
     'error',
@@ -45,7 +43,7 @@ export async function audioLevels(file: string, options: AudioLevelOptions): Pro
     file,
     '-map',
     `0:a:${String(audioStream)}`,
-    ...alignment,
+    ...(filters.length === 0 ? [] : ['-af', filters.join(',')]),
     '-f',
     's16le',
     '-acodec',
