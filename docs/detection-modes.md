@@ -2,7 +2,7 @@
 
 ## English
 
-Refs #5. `src/detection/media.ts` exposes `detectMedia(file, options)` for local analysis without writing a video. `src/detection/detect.ts` exposes the mode decision separately from external tools. CLI wiring (#6), JSON report wiring (#8; PR #66), and rendering (#7) remain separate work.
+Refs #5. `src/detection/media.ts` exposes `detectMedia(file, options)` for local analysis without writing a video. `src/detection/detect.ts` exposes the mode decision separately from external tools. The single-file dry-run CLI consumes these results and produces native reports (#8); folder/batch CLI orchestration (#6) and rendering (#7) remain separate work.
 
 Supply `mode`, `motionThreshold`, and `audioThreshold` explicitly. Thresholds are Unorm16 integers, parsed with `parseThreshold`. Defaults for real recordings are not yet established (#4, #16). Optional margins and minimum cut/clip lengths are integer timebase frames and default to zero. Margin is applied after combining masks, then smoothing. Results contain requested/effective mode, audio state, resolved decision settings, warnings, mask, frame count, and half-open kept intervals. The media wrapper also returns stream information, selected audio index, crop, and rational timebase for report consumers.
 
@@ -25,7 +25,7 @@ The FFmpeg 6.1 [adelay implementation](https://github.com/FFmpeg/FFmpeg/blob/n6.
 
 ## 日本語
 
-Refs #5。`src/detection/media.ts` の `detectMedia(file, options)` は、動画を書き出さずローカルで解析します。`src/detection/detect.ts` は、外部ツールと独立したモード判定です。CLI 接続(#6)、JSON レポート接続(#8、PR #66)、書き出し(#7)は別作業として残ります。
+Refs #5。`src/detection/media.ts` の `detectMedia(file, options)` は、動画を書き出さずローカルで解析します。`src/detection/detect.ts` は、外部ツールと独立したモード判定です。単一ファイルの dry-run CLI はこの結果を使って JSON レポートを返します(#8)。フォルダー・一括 CLI(#6)と書き出し(#7)は別作業です。
 
 `mode`、`motionThreshold`、`audioThreshold` を明示します。閾値は `parseThreshold` で変換する Unorm16 整数です。実録画向けの既定値は未決定です(#4、#16)。任意の余白・最小カット長・最小保持長は、タイムベースの整数フレーム数で、既定はゼロです。マスク結合後に余白、次に平滑化を適用します。結果は、指定・実際のモード、音声状態、解決後の判定設定、警告、マスク、フレーム数、半開の保持区間を含みます。メディア用の関数は、レポート向けにストリーム情報・選択音声番号・クロップ・有理数のタイムベースも返します。
 

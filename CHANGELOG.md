@@ -10,6 +10,8 @@ Follows the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format and 
 
 #### Added
 
+- Single-file `--dry-run` CLI producing native JSON reports with explicit thresholds, modes, durations, crop/track selection, decoder versions and `--no-cache` (#8; video export/batch CLI pending).
+
 - Detection now reuses raw motion/audio levels across threshold and margin changes, with decoder/stream/alignment-aware cache keys and an API bypass; `hwvac cache clear` removes entries (#41).
 
 - Detection modes (`motion`, `audio`, `combined`, `auto`) with silent-audio protection, track selection, structured results and warnings; CLI/report wiring remains pending (#5).
@@ -40,6 +42,8 @@ Follows the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format and 
 ### [Unreleased]
 
 #### Added
+
+- 単一ファイルの `--dry-run` CLI。明示閾値、モード、時間指定、領域・音声選択、デコーダー版、`--no-cache` を指定しJSONレポートを返す(#8。動画出力・一括CLIは未接続)。
 
 - 検出処理で動き・音声の生レベルを再利用し、閾値・余白の変更で再解析を省く。デコーダー・ストリーム・時刻差を含むキャッシュキー、API での無効化、`hwvac cache clear` による削除に対応(#41)。
 

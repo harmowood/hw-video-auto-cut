@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { readFileSync } from 'node:fs';
 import { clearCache, defaultCacheDirectory } from '../adapters/level-cache.js';
+import { runDryRunCli } from './dry-run.js';
 import { helpText } from '../core/version.js';
 
 function readVersion(): string {
@@ -12,9 +13,9 @@ function readVersion(): string {
 const args = process.argv.slice(2);
 const version = readVersion();
 
-if (args.includes('--version') || args.includes('-v')) {
+if (args.length === 1 && (args[0] === '--version' || args[0] === '-v')) {
   console.log(version);
-} else if (args.length === 0 || args.includes('--help') || args.includes('-h')) {
+} else if (args.length === 0 || (args.length === 1 && (args[0] === '--help' || args[0] === '-h'))) {
   console.log(helpText(version));
 } else if (args.length === 2 && args[0] === 'cache' && args[1] === 'clear') {
   try {
@@ -24,6 +25,15 @@ if (args.includes('--version') || args.includes('-v')) {
     console.error(`Cannot clear cache: ${error instanceof Error ? error.message : String(error)}`);
     process.exitCode = 1;
   }
+} else if (args.includes('--dry-run')) {
+  process.exitCode = await runDryRunCli(args, version, {
+    stdout: (text) => {
+      process.stdout.write(text);
+    },
+    stderr: (text) => {
+      process.stderr.write(text);
+    },
+  });
 } else {
   console.error(`Unknown arguments: ${args.join(' ')}\nRun "hwvac --help".`);
   process.exitCode = 2;

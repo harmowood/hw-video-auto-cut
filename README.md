@@ -4,7 +4,7 @@
 
 ## English
 
-> **Status: pre-release. There is no usable command yet.** The building blocks of the analysis exist (motion and audio levels, thresholds, margins, smoothing, rectangular regions) and match Auto-Editor 31.11.0 on generated test clips, but the CLI, the export, and the report are not implemented. Everything under "Planned usage" describes the intended design, not working software.
+> **Status: pre-release. Single-file `--dry-run` analysis and JSON reports are available from a built checkout.** Video export and directory processing are not connected to the CLI yet. The examples under "Planned usage" remain future design; see [dry-run instructions](docs/dry-run.md) for the working command.
 
 This project aims to be a cross-platform CLI that detects low-motion and silent segments in long recordings (for example, OBS captures), removes the unneeded parts, and produces a cut video plus timing information (a JSON report) for review.
 
@@ -17,7 +17,7 @@ This project aims to be a cross-platform CLI that detects low-motion and silent 
 
 ### Caution
 
-"Little motion" or "silence" does not mean "unneeded". Important still scenes or quiet speech may be removed by mistake. Reviewing the result with `--dry-run` first is recommended (planned).
+"Little motion" or "silence" does not mean "unneeded". Important still scenes or quiet speech may be removed by mistake. Reviewing the planned intervals with `--dry-run` first is recommended.
 
 ### Requirements
 
@@ -71,7 +71,7 @@ Work items are tracked in [Issues](https://github.com/harmowood/hw-video-auto-cu
 
 ## 日本語
 
-> **状態: リリース前。まだ使えるコマンドはありません。** 解析の部品(動き・音声のレベル、閾値、余白、平滑化、矩形の領域)はあり、生成した試験用の動画では Auto-Editor 31.11.0 と一致しますが、CLI、書き出し、レポートは未実装です。「使い方(予定)」以下は、目指す設計であり、動作するものではありません。
+> **状態: リリース前。ビルドしたチェックアウトで、単一ファイルの `--dry-run` 解析とJSONレポートを使えます。** 動画出力とフォルダー処理はCLI未接続です。「使い方(予定)」は今後の設計で、動作するコマンドは [dry-runの手順](docs/dry-run.md) を参照してください。
 
 OBS などで録画した長時間動画から、変化の少ない区間や無音区間を検出して不要な部分を省き、カット済み動画と確認用の時間情報(JSON レポート)を生成する、クロスプラットフォームの CLI を目指すプロジェクトです。
 
@@ -84,7 +84,7 @@ OBS などで録画した長時間動画から、変化の少ない区間や無�
 
 ### 注意
 
-「動きが少ない・無音」は「不要」と同義ではありません。重要な静止場面や小声を誤って削る可能性があります。初回はプレビュー(`--dry-run`)での確認を推奨する予定です。
+「動きが少ない・無音」は「不要」と同義ではありません。重要な静止場面や小声を誤って削る可能性があります。初回は `--dry-run` で予定区間を確認してください。
 
 ### 必要なもの
 
