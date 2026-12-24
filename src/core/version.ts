@@ -17,6 +17,7 @@ export function helpText(version: string): string {
     '  --mode motion|audio|combined|auto (default auto); --report json (stdout)',
     '  --margin-before/--margin-after/--min-cut/--min-clip <seconds|ms|f>',
     '  --audio-stream <index>; --region <x,y,w,h fractions>; --width <pixels>; --blur <sigma>',
+    '  --keep <start-end>; --cut <start-end> (repeatable; seconds, clocks or frames)',
     '  --no-cache; --ffmpeg <path>; --ffprobe <path>',
     '  Both thresholds are required; example values are not calibrated defaults.',
     '',

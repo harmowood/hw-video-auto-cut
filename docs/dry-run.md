@@ -10,6 +10,8 @@ node dist/cli/index.js recording.mp4 --dry-run --mode auto --motion-threshold 0.
 
 This is a working single-file analysis command. **0.02/0.04 are examples, not calibrated recommended defaults**: both thresholds must be supplied explicitly until real-recording validation (#4, #16). `auto` is the default mode. JSON schema version 1 is printed to stdout; selected mode and warnings go to stderr. Redirect stdout to a separate report path if desired, taking care not to overwrite the input with shell redirection. The CLI itself writes no video or report file. Default caching may write level entries; `--no-cache` bypasses those writes as well as reads.
 
+Manual correction is available with repeatable `--keep` / `--cut` source ranges applied after smoothing; see [manual-overrides.md](manual-overrides.md).
+
 Supported options:
 
 - `--mode motion|audio|combined|auto`; explicit `--motion-threshold`, `--audio-threshold` accept fractions, percentages, or dB via the existing parser (`--audio-threshold=-28dB` for a negative value).
@@ -17,7 +19,7 @@ Supported options:
 - `--audio-stream`: nonnegative index among audio tracks. `--region x,y,w,h`: fractions in [0,1] for the existing rectangular motion crop. `--width`: positive integer (default 400); `--blur`: nonnegative sigma (default 9).
 - `--ffmpeg`, `--ffprobe`: executable paths, including spaces; processes receive argument arrays without a shell. `--no-cache` disables cache access. `--report json` is optional and the only supported report format.
 
-Exactly one regular MP4/MKV/MOV/WebM file is accepted; symlinks, folders and batches are not supported here. A `--` separator allows an input name beginning with a dash. Unknown/duplicate options and malformed values fail before analysis (exit 2). Decode/probe/input failures exit 1 and emit no JSON. Successful analysis exits 0, including all-kept/all-removed outcomes: those are explicitly flagged by report status and warnings. Audio-only mode with entirely silent audio still fails safely. The source's identity and timebase are checked for changes during analysis.
+Exactly one regular MP4/MKV/MOV/WebM file is accepted; symlinks, folders and batches are not supported here. A `--` separator allows an input name beginning with a dash. Unknown/duplicate non-repeatable options and malformed values fail before analysis (exit 2). Decode/probe/input failures exit 1 and emit no JSON. Successful analysis exits 0, including all-kept/all-removed outcomes: those are explicitly flagged by report status and warnings. Audio-only mode with entirely silent audio still fails safely. The source's identity and timebase are checked for changes during analysis.
 
 Reports contain tool and decoder/probe versions, requested/effective mode, observed audio state, resolved Unorm16 thresholds, frame-based margins/minimum lengths, analysis parameters, actual crop coordinates (null for whole frame), kept/removed intervals and source-to-output mapping. See [report-format.md](report-format.md). There is no rendering step; the report's output timeline describes a planned cut. Full analysis still costs decoding: dry-run is not a quick metadata-only operation. Metadata is probed to resolve durations before detection and again inside detection. Long-recording cost remains unmeasured (#16).
 
@@ -33,6 +35,8 @@ node dist/cli/index.js recording.mp4 --dry-run --mode auto --motion-threshold 0.
 
 単一ファイルを解析する、実装済みのコマンドです。**0.02/0.04 は例で、調整済みの推奨既定値ではありません**。実録画検証(#4、#16)までは両閾値の明示指定が必要です。モードの既定は `auto` です。スキーマ版1のJSONを標準出力へ、選択モードと警告を標準エラーへ出します。必要なら標準出力を別のレポートパスへリダイレクトできますが、シェルのリダイレクトで入力を上書きしないよう注意してください。CLI自体は動画・レポートファイルを書きません。既定のキャッシュはレベルを保存しますが、`--no-cache` で読み書きとも省きます。
 
+平滑化後に適用する元動画の手動範囲を、複数の `--keep`・`--cut` で指定できます。[manual-overrides.md](manual-overrides.md) 参照。
+
 対応オプション:
 
 - `--mode motion|audio|combined|auto`。必須の `--motion-threshold`・`--audio-threshold` は、既存のパーサーによる割合・パーセント・dB指定に対応します（負値は `--audio-threshold=-28dB`）。
@@ -40,7 +44,7 @@ node dist/cli/index.js recording.mp4 --dry-run --mode auto --motion-threshold 0.
 - `--audio-stream`: 音声内の非負番号。`--region x,y,w,h`: 既存の矩形解析領域を [0,1] の割合で指定します。`--width`: 正の整数（既定400）、`--blur`: 非負のsigma（既定9）。
 - `--ffmpeg`・`--ffprobe`: 空白を含む実行パスに対応し、シェルなしの引数配列で起動します。`--no-cache` はキャッシュ読み書きを止めます。`--report json` は省略可能で、JSON以外には未対応です。
 
-通常のMP4/MKV/MOV/WebMファイルを1つ受け付け、リンク・フォルダー・一括入力は対象外です。ダッシュで始まる名前は `--` の後に置けます。未知・重複オプションや不正値は解析前に終了2、不正な入力・検査・デコード失敗は終了1とし、JSONは出しません。解析成功は全保持・全除外も終了0とし、レポートの状態・警告で明示します。audioモードの全編無音は安全側で失敗します。解析中の入力識別情報とタイムベースの変化も検査します。
+通常のMP4/MKV/MOV/WebMファイルを1つ受け付け、リンク・フォルダー・一括入力は対象外です。ダッシュで始まる名前は `--` の後に置けます。未知・繰り返し不可の重複オプションや不正値は解析前に終了2、不正な入力・検査・デコード失敗は終了1とし、JSONは出しません。解析成功は全保持・全除外も終了0とし、レポートの状態・警告で明示します。audioモードの全編無音は安全側で失敗します。解析中の入力識別情報とタイムベースの変化も検査します。
 
 レポートはツールとFFmpeg/ffprobeの版、指定・実際のモード、音声状態、解決済みUnorm16閾値、フレーム単位の余白・最小長、解析条件、実際のクロップ座標（全体ならnull）、保持・除外区間、元と出力の時刻対応を含みます。[report-format.md](report-format.md) も参照してください。書き出し工程はなく、出力側の時刻は予定です。dry-runもデコードが必要で、安価なメタデータ確認ではありません。時間指定の解決用にメタデータを検査し、検出処理内でも検査します。長尺のコストは未測定です(#16)。
 
