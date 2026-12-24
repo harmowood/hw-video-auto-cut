@@ -22,6 +22,8 @@ Follows the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format and 
 
 - Safe rendering API for SDR/CFR input: H.264/AAC MP4 cuts, validated private output, exclusive publication, source protection and cancellation cleanup (#7; CLI/HDR/VFR pending).
 
+- Filesystem input discovery and output preflight: recursive selection, generated/output exclusions, relative output structure, canonical collision checks and per-file failures (#6; CLI/stream validation/rendering pending).
+
 - Detection modes (`motion`, `audio`, `combined`, `auto`) with silent-audio protection, track selection, structured results and warnings; CLI/report wiring remains pending (#5).
 
 - Initial documents (README, AGENTS, CLAUDE, CONTRIBUTING, SECURITY, THIRD_PARTY_NOTICES)
@@ -62,6 +64,8 @@ Follows the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format and 
 - 検出処理で動き・音声の生レベルを再利用し、閾値・余白の変更で再解析を省く。デコーダー・ストリーム・時刻差を含むキャッシュキー、API での無効化、`hwvac cache clear` による削除に対応(#41)。
 
 - SDR・固定 FPS 向けの安全な書き出し API。H.264/AAC MP4 のカット、一時出力の検証、排他的な公開、入力保護、中断時の後片付けに対応(#7。CLI・HDR・VFR は残作業)。
+
+- 入力探索と出力計画。再帰探索、生成物・出力先の除外、相対構造、実パスに基づく衝突検出、ファイル別の失敗に対応(#6。CLI・ストリーム検証・書き出しは未実装)。
 
 - 検出モード(`motion`、`audio`、`combined`、`auto`)。無音時の保護、音声トラック指定、構造化した結果・警告。CLI・レポート接続は未実装(#5)。
 
