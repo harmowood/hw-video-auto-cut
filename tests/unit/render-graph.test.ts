@@ -1,3 +1,4 @@
+import { videoEncodingArgs } from '../../src/render/render.js';
 import { describe, expect, it } from 'vitest';
 import { buildRenderGraph } from '../../src/render/graph.js';
 
@@ -65,3 +66,17 @@ describe('render graph', () => {
     ).toThrow();
   });
 });
+
+it.each(['h264_nvenc', 'h264_videotoolbox', 'h264_qsv', 'h264_amf'] as const)(
+  'selects hardware-specific bitrate arguments for %s',
+  (encoder) => {
+    expect(videoEncodingArgs({ encoder, bitrateKbps: 6000 })).toEqual([
+      '-c:v',
+      encoder,
+      '-b:v',
+      '6000k',
+      '-pix_fmt',
+      'nv12',
+    ]);
+  },
+);

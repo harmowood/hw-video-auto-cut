@@ -33,3 +33,9 @@ Refs #7。`src/render/render.ts` の `renderVideo(input, output, kept, options)`
 For sources without an audio track, set `removedSpeed: 8` in the rendering API to retain every eighth frame in otherwise removed ranges. An integer between 2 and 64 is supported. Each sped-up range retains its first frame. The output stays at the source frame rate. If no intervals are kept, the entire source is rendered at the selected speed. The result includes `outputFrames` and, in fast-forward mode, half-open source/output frame mappings in `speedSegments`. Audio retiming and integration with the CLI and JSON report remain #43 work.
 
 音声トラックのない入力では、書き出しAPIの `removedSpeed: 8` で除外予定区間を8フレームごとに残せます。指定は2〜64の整数です。各早送り区間の先頭フレームは保持し、出力FPSは元動画と同じです。保持区間が0件なら、動画全体を指定の速度で書き出します。結果の `outputFrames` と、早送り時の `speedSegments` で元・出力の半開フレーム区間を確認できます。音声の速度変更、CLIとJSONレポートへの接続は #43 の残作業です。
+
+## Hardware encoding / ハードウェアエンコード
+
+API callers can set `hardwareEncoding: { encoder: 'h264_nvenc', bitrateKbps: 6000 }`. Choose an encoder supported by the local FFmpeg build, device and driver. Accepted names are `h264_nvenc`, `h264_videotoolbox`, `h264_qsv` and `h264_amf`. The bitrate is explicit and measured in kilobits per second. Encoding failure leaves the destination unpublished. The default encoder is libx264. Hardware output needs testing on the corresponding devices. Smart cutting remains open in #47.
+
+APIでは `hardwareEncoding: { encoder: 'h264_nvenc', bitrateKbps: 6000 }` のように指定できます。`h264_nvenc`、`h264_videotoolbox`、`h264_qsv`、`h264_amf` のうち、FFmpegビルド・デバイス・ドライバーが対応するものを選び、ビットレートをkbpsで明示します。エンコードに失敗した場合は出力を公開しません。既定はlibx264です。ハードウェア出力は対応実機での確認が必要で、スマートカットは #47 に残ります。
