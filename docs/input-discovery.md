@@ -12,7 +12,7 @@ Refs #6. `discoverInputs(input, options)` in `src/input/discover.ts` returns `jo
 - Resolve existing output ancestors, so symlink aliases cannot hide output collisions or escape the configured output root. Output roots may themselves be symlink aliases; the canonical root is used. Reject an output root equal to or above the source directory, and an existing non-directory root.
 - Failures for individual entries do not discard other valid jobs. Codes: `input`, `unsupported`, `discovery`, `duplicate-input`, `collision`, `unsafe-output`.
 
-This is a preflight snapshot, not an output reservation. The renderer must recheck source/output identities and create outputs exclusively at execution time: files and symlinks can change after discovery. CLI argument handling, ffprobe stream validation, processing/progress, safe rendering (#7), and mapping batch failures to an exit code remain unimplemented here. Windows runs in existing PR CI; macOS CI is currently disabled.
+This is a preflight snapshot, not an output reservation. The renderer must recheck source/output identities and create outputs exclusively at execution time: files and symlinks can change after discovery. The [cut command](cutting.md) handles arguments, stream checks, processing and exit codes on top of this. Windows runs in existing PR CI; macOS CI is currently disabled.
 
 ## 日本語
 
@@ -26,7 +26,7 @@ Refs #6。`src/input/discover.ts` の `discoverInputs(input, options)` は、`jo
 - 出力側の既存の祖先を実パスに解決し、リンク別名による衝突や指定出力ルート外への逸脱を防ぎます。出力ルート自体がリンクの場合は実パスを使います。入力フォルダーと同一・その祖先の出力ルート、通常ファイルを出力ルートにする指定は拒否します。
 - 個別の失敗で他の有効なジョブを捨てません。コードは `input`・`unsupported`・`discovery`・`duplicate-input`・`collision`・`unsafe-output` です。
 
-結果は事前確認時点の情報で、出力先を予約しません。探索後にファイル・リンクが変わりうるため、実行時に書き出し側が入出力の同一性を再検証し、排他的に出力を作成する必要があります。CLI 引数、ffprobe のストリーム検証、処理・進捗、安全な書き出し(#7)、一括失敗から終了コードへの変換は、ここでは未実装です。Windows は既存 PR CI 対象で、macOS CI は現在無効です。
+結果は事前確認時点の情報で、出力先を予約しません。探索後にファイル・リンクが変わりうるため、実行時に書き出し側が入出力の同一性を再検証し、排他的に出力を作成する必要があります。引数、ストリームの検証、処理、終了コードは、[カットのコマンド](cutting.md) が受け持ちます。Windows は既存 PR CI 対象で、macOS CI は現在無効です。
 
 ## Recording queue / 録画処理キュー
 

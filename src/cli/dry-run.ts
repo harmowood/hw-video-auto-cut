@@ -52,7 +52,8 @@ export interface DryRunRequest {
   readonly parallelAnalysis?: boolean;
 }
 
-function parseDryRunOptions(args: string[]) {
+/** Options shared by dry-run and cutting; each command rejects those of the other. */
+export function parseCommandOptions(args: string[]) {
   const { values, positionals, tokens } = parseArgs({
     args,
     allowPositionals: true,
@@ -84,6 +85,8 @@ function parseDryRunOptions(args: string[]) {
       ffprobe: { type: 'string' },
       report: { type: 'string' },
       'report-file': { type: 'string' },
+      'output-dir': { type: 'string' },
+      recursive: { type: 'boolean' },
     },
   });
   const seen = new Set<string>();
@@ -99,12 +102,41 @@ function parseDryRunOptions(args: string[]) {
 /** Strict parsing before touching media or external tools. */
 export function parseDryRunArguments(args: string[], defaults: DryRunDefaults = {}): DryRunRequest {
   try {
-    const { values: explicit, positionals } = parseDryRunOptions(args);
+    const { values } = parseCommandOptions(args);
+    if (values['dry-run'] !== true) throw new Error('--dry-run is required');
+    for (const name of ['output-dir', 'recursive'] as const) {
+      if (values[name] !== undefined) throw new Error(`--${name} cannot be used with --dry-run`);
+    }
+  } catch (error) {
+    throw new UsageError(error instanceof Error ? error.message : String(error));
+  }
+  return parseAnalysisArguments(args, defaults);
+}
+
+/** Read `--config` when given, then parse; every problem in arguments or config is a usage error. */
+export async function withConfig<T>(
+  args: string[],
+  parse: (args: string[], defaults: DryRunDefaults) => T,
+): Promise<T> {
+  try {
+    const config = parseCommandOptions(args).values.config;
+    return parse(args, config === undefined ? {} : await readDryRunConfig(config));
+  } catch (error) {
+    throw new UsageError(error instanceof Error ? error.message : String(error));
+  }
+}
+
+/** Analysis settings common to dry-run and cutting. */
+export function parseAnalysisArguments(
+  args: string[],
+  defaults: DryRunDefaults = {},
+): DryRunRequest {
+  try {
+    const { values: explicit, positionals } = parseCommandOptions(args);
     const values = { ...dryRunDefaults(explicit.profile, defaults), ...explicit };
     const file = positionals[0];
     if (positionals.length !== 1 || file === undefined || file === '')
-      throw new Error('Specify exactly one input file');
-    if (values['dry-run'] !== true) throw new Error('--dry-run is required');
+      throw new Error('Specify exactly one input');
     if (values.report !== undefined && !['json', 'html', 'edl'].includes(values.report))
       throw new Error('Supported report formats are json, html and edl');
     if (values['drop-frame'] && values.report !== 'edl')
@@ -328,7 +360,7 @@ export async function runDryRunCli(
     if (args.some((arg) => arg === '--help' || arg === '-h')) {
       let help = false;
       try {
-        help = parseDryRunOptions(args).values.help === true;
+        help = parseCommandOptions(args).values.help === true;
       } catch (error) {
         throw new UsageError(error instanceof Error ? error.message : String(error));
       }
@@ -337,16 +369,7 @@ export async function runDryRunCli(
         return 0;
       }
     }
-    let request: DryRunRequest;
-    try {
-      const config = parseDryRunOptions(args).values.config;
-      request = parseDryRunArguments(
-        args,
-        config === undefined ? {} : await readDryRunConfig(config),
-      );
-    } catch (error) {
-      throw new UsageError(error instanceof Error ? error.message : String(error));
-    }
+    const request = await withConfig(args, parseDryRunArguments);
     const reportFile = request.reportFile === undefined ? undefined : resolve(request.reportFile);
     if (reportFile !== undefined) await assertReportFileAvailable(reportFile);
     const report = await analyze(request, version);
