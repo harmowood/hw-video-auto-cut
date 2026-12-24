@@ -78,3 +78,9 @@ Pass `--config path/to/hwvac.config.json` to reuse settings. You can also pick `
 Config accepts string values using the corresponding CLI option names for mode, thresholds, margins, minimum lengths, audio stream, region, width and blur. Unknown keys and schema versions produce a usage error.
 
 値は文字列で、キーは対応するCLIオプション名です。モード、閾値、余白、最小長、音声トラック、領域、幅、ぼかしを指定できます。未知のキーやスキーマ版は引数エラーになります。
+
+## Parallel analysis / 並行解析
+
+`--parallel-analysis` lets combined and auto mode analyze the video and selected audio track concurrently when both are present. It uses the same thresholds and analysis cache as sequential execution. The default stays sequential. Concurrent decoding can increase CPU and memory use, and performance on long recordings still needs measurement.
+
+`--parallel-analysis` を指定すると、音声トラックがある combined・auto モードで映像と音声を同時に解析します。閾値と解析キャッシュは順次実行と共通です。既定は順次実行です。同時実行ではCPUやメモリの使用量が増える場合があり、長尺での性能は今後測定します。

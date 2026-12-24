@@ -80,23 +80,73 @@ describe('detection cache wiring', () => {
     },
   );
 
-  it('invalidates audio but reuses motion when analysis cutoffs change', async () => {
-    await detectMedia(file, { ...base, cache });
-    await detectMedia(file, { ...base, cache, audioHighpassHz: 300 });
-    await detectMedia(file, { ...base, cache, audioHighpassHz: 300, audioLowpassHz: 3000 });
-    await detectMedia(file, {
-      ...base,
-      cache,
-      audioHighpassHz: 300,
-      audioLowpassHz: 3000,
-      audioThreshold: 25,
+  it.each([false, true])(
+    'invalidates audio but reuses motion when analysis cutoffs change (parallel: %s)',
+    async (parallelAnalysis) => {
+      const options = { ...base, cache, parallelAnalysis };
+      await detectMedia(file, { ...options });
+      await detectMedia(file, { ...options, audioHighpassHz: 300 });
+      await detectMedia(file, { ...options, audioHighpassHz: 300, audioLowpassHz: 3000 });
+      await detectMedia(file, {
+        ...options,
+        audioHighpassHz: 300,
+        audioLowpassHz: 3000,
+        audioThreshold: 25,
+      });
+      expect(motionLevels).toHaveBeenCalledTimes(1);
+      expect(audioLevels).toHaveBeenCalledTimes(3);
+      expect(audioLevels).toHaveBeenLastCalledWith(
+        file,
+        expect.objectContaining({ highpassHz: 300, lowpassHz: 3000 }),
+      );
+    },
+  );
+
+  it('starts audio before motion completes when parallel analysis is requested', async () => {
+    let finishMotion: (levels: number[]) => void = () => {
+      throw new Error('Motion has not started');
+    };
+    const motionFinished = new Promise<number[]>((resolve) => {
+      finishMotion = resolve;
     });
-    expect(motionLevels).toHaveBeenCalledTimes(1);
-    expect(audioLevels).toHaveBeenCalledTimes(3);
-    expect(audioLevels).toHaveBeenLastCalledWith(
-      file,
-      expect.objectContaining({ highpassHz: 300, lowpassHz: 3000 }),
-    );
+    vi.mocked(motionLevels).mockReturnValueOnce(motionFinished);
+    vi.mocked(audioLevels).mockImplementationOnce(() => {
+      finishMotion([0, 10, 0]);
+      return Promise.resolve([0, 10, 0]);
+    });
+    const parallel = await detectMedia(file, {
+      ...base,
+      cache: { enabled: false },
+      parallelAnalysis: true,
+    });
+    vi.mocked(motionLevels).mockResolvedValueOnce([0, 10, 0]);
+    vi.mocked(audioLevels).mockResolvedValueOnce([0, 10, 0]);
+    const serial = await detectMedia(file, { ...base, cache: { enabled: false } });
+    expect(parallel).toEqual(serial);
+  });
+
+  it('waits for audio to finish before reporting a motion failure', async () => {
+    const error = new Error('motion decoder failed');
+    let releaseAudio!: (levels: number[]) => void;
+    const pending = new Promise<number[]>((resolve) => {
+      releaseAudio = resolve;
+    });
+    vi.mocked(audioLevels).mockReturnValueOnce(pending);
+    vi.mocked(motionLevels).mockRejectedValueOnce(error);
+    const rejected = vi.fn();
+    const result = detectMedia(file, {
+      ...base,
+      cache: { enabled: false },
+      parallelAnalysis: true,
+    }).catch(rejected);
+    await vi.waitFor(() => {
+      expect(audioLevels).toHaveBeenCalledOnce();
+    });
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(rejected).not.toHaveBeenCalled();
+    releaseAudio([]);
+    await result;
+    expect(rejected).toHaveBeenCalledWith(error);
   });
 
   it('keys selected audio tracks and alignment offsets separately', async () => {

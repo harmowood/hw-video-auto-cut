@@ -47,6 +47,7 @@ export interface DryRunRequest {
   readonly profile?: string;
   readonly audioHighpassHz?: number;
   readonly audioLowpassHz?: number;
+  readonly parallelAnalysis?: boolean;
 }
 
 function parseDryRunOptions(args: string[]) {
@@ -63,6 +64,7 @@ function parseDryRunOptions(args: string[]) {
       'no-cache': { type: 'boolean' },
       config: { type: 'string' },
       profile: { type: 'string' },
+      'parallel-analysis': { type: 'boolean' },
       mode: { type: 'string' },
       'motion-threshold': { type: 'string' },
       'audio-threshold': { type: 'string' },
@@ -177,6 +179,7 @@ export function parseDryRunArguments(args: string[], defaults: DryRunDefaults = 
       noCache: values['no-cache'] ?? false,
       reportFormat: (values.report ?? 'json') as 'json' | 'html' | 'edl',
       dropFrame: values['drop-frame'] ?? false,
+      parallelAnalysis: values['parallel-analysis'] ?? false,
     };
   } catch (error) {
     throw new UsageError(error instanceof Error ? error.message : String(error));
@@ -210,6 +213,7 @@ export async function analyzeDryRun(request: DryRunRequest, version: string): Pr
     ffmpeg: request.ffmpeg,
     ffprobe: request.ffprobe,
     cache: { enabled: !request.noCache },
+    parallelAnalysis: request.parallelAnalysis ?? false,
   });
   const after = await lstat(path);
   if (
@@ -242,6 +246,7 @@ export async function analyzeDryRun(request: DryRunRequest, version: string): Pr
     manual_cut_frames: JSON.stringify(cut),
     manual_override_order: 'after-margin-and-smoothing; conflicting-manual-ranges-rejected',
     ...(request.profile === undefined ? {} : { profile: request.profile }),
+    parallel_analysis_requested: request.parallelAnalysis ?? false,
     ffmpeg_version: (await runCapture(request.ffmpeg, ['-version'])).split(/\r?\n/)[0] ?? '',
     ffprobe_version: (await runCapture(request.ffprobe, ['-version'])).split(/\r?\n/)[0] ?? '',
   };
