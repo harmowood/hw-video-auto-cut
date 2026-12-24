@@ -175,14 +175,16 @@ describe('cachedLevels', () => {
 
 describe('pruneCache and clearCache', () => {
   it('removes the oldest entries until the directory fits the limit', async () => {
-    for (const [i, name] of ['a', 'b', 'c'].entries()) {
+    for (const [i, name] of ['a', 'b', 'c'].map((c) => c.repeat(64)).entries()) {
       await writeLevels(cacheDir, name, new Array<number>(100).fill(i));
       const when = new Date(2020, 0, 1 + i);
       await utimes(join(cacheDir, `${name}.levels`), when, when);
     }
-    const size = (await stat(join(cacheDir, 'a.levels'))).size; // 212 bytes each
+    const size = (await stat(join(cacheDir, 'a'.repeat(64) + '.levels'))).size; // 212 bytes each
     expect(await pruneCache(cacheDir, size * 2)).toBe(1);
-    expect((await readdir(cacheDir)).sort()).toEqual(['b.levels', 'c.levels']);
+    expect((await readdir(cacheDir)).sort()).toEqual(
+      ['b', 'c'].map((c) => c.repeat(64) + '.levels'),
+    );
     expect(await pruneCache(cacheDir, size * 2)).toBe(0);
   });
   it('keeps the cache within the size limit while caching', async () => {
@@ -199,9 +201,13 @@ describe('pruneCache and clearCache', () => {
     expect((await readdir(cacheDir)).filter((n) => n.endsWith('.levels'))).toHaveLength(1);
   });
   it('clears everything, and an empty or missing directory is fine', async () => {
-    await writeLevels(cacheDir, 'x', [1]);
-    await writeLevels(cacheDir, 'y', [2]);
+    await writeLevels(cacheDir, 'a'.repeat(64), [1]);
+    await writeLevels(cacheDir, 'b'.repeat(64), [2]);
+    await writeFile(join(cacheDir, 'other.tmp'), 'keep');
+    await writeFile(join(cacheDir, 'other.levels'), 'keep');
     expect(await clearCache(cacheDir)).toBe(2);
+    await pruneCache(cacheDir, 0);
+    expect((await readdir(cacheDir)).sort()).toEqual(['other.levels', 'other.tmp']);
     expect(await clearCache(cacheDir)).toBe(0);
     expect(await pruneCache(join(work, 'does-not-exist'))).toBe(0);
   });

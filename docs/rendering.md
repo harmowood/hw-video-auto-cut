@@ -1,0 +1,41 @@
+# Safe rendering / 安全な書き出し
+
+## English
+
+Refs #7. `renderVideo(input, output, kept, options)` in `src/render/render.ts` produces H.264/yuv420p video and AAC audio in MP4. Supply the authoritative rational timebase, total video-frame extent and half-open kept intervals from detection. Output's parent directory must already exist. This API is not connected to the CLI yet.
+
+Supported input is SDR yuv420p with a constant frame cadence. Every decoded video timestamp is checked against the supplied timebase (within 0.1 timebase frame); mismatched timing and VFR are rejected before encoding. This check tolerates timestamp rounding and is not a general VFR conversion policy. Known PQ/HLG transfer metadata and non-yuv420p pixels are rejected. HDR tone mapping, high-bit-depth and other pixel formats remain unsupported. Tests include integer and 30000/1001 frame rates and non-square sample aspect ratio.
+
+The first video stream is used. If audio exists, the default selected track is 0; `audioStream` explicitly selects another track. Only that track is exported, and an absent explicit selection is an error. Audio starts are aligned to video by sample-precision trimming or silence padding; short audio is padded to cover kept intervals. Cut-boundary fades reuse the existing audio graph builder (default 10 ms, `fadeSeconds: 0` disables them). All-kept input is explicitly **re-encoded**, not copied, and the result sets `allKept: true`. All-removed input throws without creating a video. The caller must save its report before invoking rendering if a report must survive such a failure.
+
+Rendering creates a private `.hwvac-*` directory beside the target, encodes inside it, checks H.264/AAC streams, dimensions, sample aspect ratio, constant frame cadence and exact kept-frame count, then fully decodes the temporary MP4 with error checking. The target is published by a hard link that fails if the name already exists, so another encoder's output is never overwritten. If the destination filesystem has no hard links (for example exFAT/FAT32 external drives), the name is first claimed by exclusively creating an empty file, and only that claim is replaced by a rename; an existing file still makes publication fail. A forced stop between those two steps can leave an empty output file. The fallback is covered by unit tests that simulate link errors; it has not been verified on a real exFAT drive. File and directory collisions are rejected, including an output that names the input. The source is never opened for writing, and its size, mtime and inode are rechecked before publication.
+
+`signal` supports cancellation. An encoding abort waits for the FFmpeg process to close before deleting its private directory. Cancellation is also checked between stages and before publication; metadata probing and validation may finish before cancellation is observed. `finally` removes temporary files on normal failures and cancellation. Forced process termination, power loss, filesystem failures and adversarial directory replacement can defeat cleanup; this is not a sandbox against concurrent hostile filesystem changes. OS errors (permissions, disk full, missing binaries) propagate with their diagnostics. No source deletion or overwrite is attempted.
+
+Tests use generated media for AV cuts, no audio, selected audio, delayed audio synchronization, all-kept/all-removed, existing output protection, concurrent publication, encoder startup failure, cancellation during encoding, HDR/VFR rejection, NTSC timing and pixel aspect preservation. Long-recording/4K/device validation (#16), additional audio tracks, discontinuous audio timestamps, metadata/subtitles/attachments, CLI orchestration, report persistence, free-space preflight and a user-facing error taxonomy remain pending. Existing CI covers Windows/Linux; macOS CI is disabled.
+
+## 日本語
+
+Refs #7。`src/render/render.ts` の `renderVideo(input, output, kept, options)` は、H.264/yuv420p 映像と AAC 音声の MP4 を生成します。検出結果の有理数タイムベース・映像の総フレーム数・半開の保持区間を渡します。出力先の親フォルダーは既存である必要があります。CLI への接続は未実装です。
+
+対応入力は、一定のフレーム間隔を持つ SDR yuv420p です。デコードしたすべての映像時刻を指定タイムベースと照合し（許容はタイムベースの 0.1 フレーム以内）、不一致と VFR をエンコード前に拒否します。時刻の丸めを許容する確認であり、一般的な VFR 変換方針ではありません。既知の PQ/HLG 伝達特性と yuv420p 以外の画素形式は拒否します。HDR のトーンマッピング、高ビット深度、他の画素形式は未対応です。整数 FPS、30000/1001、非正方形ピクセルのアスペクト比をテストしています。
+
+最初の映像ストリームを使います。音声があれば既定でトラック 0 を選び、`audioStream` で他を指定できます。出力するのは選択した 1 トラックだけで、存在しない番号の明示指定はエラーです。開始時刻差はサンプル単位の切り詰め・無音追加で映像に合わせ、短い音声は保持区間を満たすまで無音で延長します。カット境界は既存の音声グラフ実装によるフェードを使います（既定 10 ms、`fadeSeconds: 0` で無効）。全保持もコピーせず明示的に**再エンコード**し、`allKept: true` を返します。全除外は動画を作らず例外にします。その場合もレポートを残すには、呼び出し側が書き出し前にレポートを保存する必要があります。
+
+出力先の隣に非公開の `.hwvac-*` フォルダーを作ってエンコードし、H.264/AAC ストリーム、解像度、ピクセルのアスペクト比、一定のフレーム間隔、保持フレーム数の完全一致を確認した後、一時 MP4 全体をエラー検査付きでデコードします。最終名の公開には、既存名があれば失敗するハードリンクを使うため、他の処理の出力を上書きしません。出力先がハードリンク非対応(exFAT/FAT32 の外付けドライブなど)の場合は、空ファイルの排他的な作成で名前を確保し、その空ファイルだけを rename で置き換えます。既存ファイルがあれば、この場合も公開は失敗します。2つの操作の間で強制終了すると、空の出力ファイルが残ることがあります。この代替方式は、リンクの失敗を模した単体テストで確認しており、実際の exFAT ドライブでは未検証です。ファイル・フォルダーの衝突や、入力自身を出力にする指定を拒否します。入力を書き込みで開かず、公開前にサイズ・更新日時・inode を再確認します。
+
+`signal` で中断できます。エンコード中の中断では FFmpeg の終了を待ってから一時フォルダーを削除します。段階間と公開前にも中断を確認しますが、メタデータ検査・出力検証は、完了まで中断が反映されない場合があります。通常の失敗・中断は `finally` で一時ファイルを削除します。強制終了・停電・ファイルシステム障害・悪意ある同時のフォルダー置換では後片付けができない場合があり、敵対的な同時変更に対するサンドボックスではありません。権限・容量不足・ツール不在などの OS エラーは診断付きで伝え、元動画の削除・上書きは行いません。
+
+生成素材で、映像・音声のカット、音声なし、音声選択、遅延音声の同期、全保持・全除外、既存出力保護、同時公開、エンコーダー起動失敗、エンコード中の中断、HDR/VFR 拒否、NTSC・ピクセル比の維持を検証します。長尺・4K・実機検証(#16)、追加音声トラック、音声時刻の不連続、メタデータ・字幕・添付、CLI 接続、レポート保存、空き容量の事前確認、利用者向けエラー分類は残作業です。既存 CI は Windows/Linux 対象で、macOS CI は無効です。
+
+## Fast-forward / 早送り
+
+For sources without an audio track, set `removedSpeed: 8` in the rendering API to retain every eighth frame in otherwise removed ranges. An integer between 2 and 64 is supported. Each sped-up range retains its first frame. The output stays at the source frame rate. If no intervals are kept, the entire source is rendered at the selected speed. The result includes `outputFrames` and, in fast-forward mode, half-open source/output frame mappings in `speedSegments`. Audio retiming and integration with the CLI and JSON report remain #43 work.
+
+音声トラックのない入力では、書き出しAPIの `removedSpeed: 8` で除外予定区間を8フレームごとに残せます。指定は2〜64の整数です。各早送り区間の先頭フレームは保持し、出力FPSは元動画と同じです。保持区間が0件なら、動画全体を指定の速度で書き出します。結果の `outputFrames` と、早送り時の `speedSegments` で元・出力の半開フレーム区間を確認できます。音声の速度変更、CLIとJSONレポートへの接続は #43 の残作業です。
+
+## Hardware encoding / ハードウェアエンコード
+
+API callers can set `hardwareEncoding: { encoder: 'h264_nvenc', bitrateKbps: 6000 }`. Choose an encoder supported by the local FFmpeg build, device and driver. Accepted names are `h264_nvenc`, `h264_videotoolbox`, `h264_qsv` and `h264_amf`. The bitrate is explicit and measured in kilobits per second. Encoding failure leaves the destination unpublished. The default encoder is libx264. Hardware output needs testing on the corresponding devices. Smart cutting remains open in #47.
+
+APIでは `hardwareEncoding: { encoder: 'h264_nvenc', bitrateKbps: 6000 }` のように指定できます。`h264_nvenc`、`h264_videotoolbox`、`h264_qsv`、`h264_amf` のうち、FFmpegビルド・デバイス・ドライバーが対応するものを選び、ビットレートをkbpsで明示します。エンコードに失敗した場合は出力を公開しません。既定はlibx264です。ハードウェア出力は対応実機での確認が必要で、スマートカットは #47 に残ります。

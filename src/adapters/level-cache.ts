@@ -158,7 +158,7 @@ async function entries(directory: string): Promise<Entry[]> {
   }
   const found: Entry[] = [];
   for (const name of names) {
-    if (!name.endsWith(EXTENSION) && !name.endsWith('.tmp')) continue;
+    if (!/^[a-f0-9]{64}\.levels(?:\.\d+\.\d+\.tmp)?$/.test(name)) continue;
     const path = join(directory, name);
     try {
       const info = await stat(path);
@@ -217,8 +217,12 @@ export async function cachedLevels(
   } catch {
     return compute(); // the file cannot be examined; let the analysis report the real problem
   }
-  const hit = await readLevels(directory, key);
-  if (hit !== undefined) return hit;
+  try {
+    const hit = await readLevels(directory, key);
+    if (hit !== undefined) return hit;
+  } catch {
+    // Even a damaged entry that cannot be removed must not fail analysis.
+  }
 
   const levels = await compute();
   try {
