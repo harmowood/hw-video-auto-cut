@@ -5,7 +5,10 @@ import { runDryRunCli } from './dry-run.js';
 import { runDoctor } from './doctor.js';
 import { helpText } from '../core/version.js';
 
+declare const __HWVAC_BUILD_VERSION__: string | undefined;
+
 function readVersion(): string {
+  if (typeof __HWVAC_BUILD_VERSION__ === 'string') return __HWVAC_BUILD_VERSION__;
   const url = new URL('../../package.json', import.meta.url);
   const pkg = JSON.parse(readFileSync(url, 'utf8')) as { version: string };
   return pkg.version;
