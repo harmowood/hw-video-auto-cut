@@ -9,6 +9,8 @@ const settingNames = [
   'min-cut',
   'min-clip',
   'audio-stream',
+  'audio-highpass',
+  'audio-lowpass',
   'region',
   'width',
   'blur',

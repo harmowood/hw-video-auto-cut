@@ -7,12 +7,25 @@ export interface EdlOptions {
   readonly title?: string;
   /** ASCII reel identifier, at most eight characters (default AX). */
   readonly reel?: string;
-  /** Supported only for 30000/1001 fps; default is non-drop frame counting. */
+  /** Supported only for 30000/1001 and 60000/1001 fps; default is non-drop frame counting. */
   readonly dropFrame?: boolean;
   readonly recordStartFrame?: number;
 }
 
-function nominalRate(timebase: Rational): number {
+/** Label rates, and whether SMPTE drop-frame counting is defined for them. */
+const RATES = [
+  { num: 24, den: 1, nominal: 24, drop: false },
+  { num: 25, den: 1, nominal: 25, drop: false },
+  { num: 30, den: 1, nominal: 30, drop: false },
+  { num: 48, den: 1, nominal: 48, drop: false },
+  { num: 50, den: 1, nominal: 50, drop: false },
+  { num: 60, den: 1, nominal: 60, drop: false },
+  { num: 24000, den: 1001, nominal: 24, drop: false },
+  { num: 30000, den: 1001, nominal: 30, drop: true },
+  { num: 60000, den: 1001, nominal: 60, drop: true },
+] as const;
+
+function labelRate(timebase: Rational): (typeof RATES)[number] {
   if (
     !Number.isSafeInteger(timebase.num) ||
     !Number.isSafeInteger(timebase.den) ||
@@ -20,33 +33,33 @@ function nominalRate(timebase: Rational): number {
     timebase.den <= 0
   )
     throw new Error('Invalid EDL timebase');
-  for (const [num, den, nominal] of [
-    [24, 1, 24],
-    [25, 1, 25],
-    [30, 1, 30],
-    [24000, 1001, 24],
-    [30000, 1001, 30],
-  ] as const) {
-    if (BigInt(timebase.num) * BigInt(den) === BigInt(timebase.den) * BigInt(num)) return nominal;
-  }
-  throw new Error('EDL supports only 24, 25, 30, 24000/1001 and 30000/1001 fps');
+  const rate = RATES.find(
+    ({ num, den }) => BigInt(timebase.num) * BigInt(den) === BigInt(timebase.den) * BigInt(num),
+  );
+  if (rate === undefined)
+    throw new Error(
+      'EDL supports only 24, 25, 30, 48, 50, 60, 24000/1001, 30000/1001 and 60000/1001 fps',
+    );
+  return rate;
 }
 
 /** SMPTE labels for an absolute frame number; reject rather than wrap a 24-hour timeline. */
 export function edlTimecode(frame: number, timebase: Rational, dropFrame = false): string {
-  const nominal = nominalRate(timebase);
-  const ntsc30 = BigInt(timebase.num) * 1001n === BigInt(timebase.den) * 30000n;
-  if (dropFrame && !ntsc30) throw new Error('Drop-frame EDL requires 30000/1001 fps');
-  const limit = dropFrame ? 2589408 : nominal * 86400;
+  const { nominal, drop } = labelRate(timebase);
+  if (dropFrame && !drop) throw new Error('Drop-frame EDL requires 30000/1001 or 60000/1001 fps');
+  // Skip 2 labels (4 at 59.94) each minute except each tenth; no actual frames are discarded.
+  const skipped = nominal / 15;
+  const perMinute = nominal * 60 - skipped;
+  const perTenMinutes = nominal * 600 - skipped * 9;
+  const limit = dropFrame ? perTenMinutes * 144 : nominal * 86400;
   if (!Number.isSafeInteger(frame) || frame < 0 || frame >= limit)
     throw new Error('EDL frame must be inside the 24-hour timecode range');
   let label = frame;
   if (dropFrame) {
-    // Skip two labels each minute except each tenth minute; no actual frames are discarded.
-    const tenMinutes = Math.floor(frame / 17982);
-    const remainder = frame % 17982;
-    const skippedMinutes = Math.max(0, Math.floor((remainder - 2) / 1798));
-    label += tenMinutes * 18 + skippedMinutes * 2;
+    const tenMinutes = Math.floor(frame / perTenMinutes);
+    const remainder = frame % perTenMinutes;
+    const skippedMinutes = Math.max(0, Math.floor((remainder - skipped) / perMinute));
+    label += tenMinutes * skipped * 9 + skippedMinutes * skipped;
   }
   const ff = label % nominal;
   const seconds = Math.floor(label / nominal);

@@ -1,6 +1,27 @@
 import { runCapture } from './process.js';
 
-const REQUIRED_FILTERS = ['scale', 'gblur', 'format', 'showinfo', 'crop', 'adelay', 'atrim'];
+/** Everything used by analysis, optional audio band filters, HTML previews and rendering. */
+const REQUIRED_FILTERS = [
+  'scale',
+  'gblur',
+  'format',
+  'showinfo',
+  'crop',
+  'adelay',
+  'atrim',
+  'highpass',
+  'lowpass',
+  'trim',
+  'setpts',
+  'asetpts',
+  'settb',
+  'select',
+  'split',
+  'asplit',
+  'apad',
+  'afade',
+  'concat',
+];
 const REQUIRED_ENCODERS = ['libx264', 'aac'];
 
 export interface ToolDiagnosis {

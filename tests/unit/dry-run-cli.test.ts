@@ -1,4 +1,7 @@
-import { describe, expect, it, vi } from 'vitest';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { parseDryRunArguments, runDryRunCli, UsageError } from '../../src/cli/dry-run.js';
 import { buildReport } from '../../src/report/report.js';
 
@@ -157,6 +160,76 @@ describe('dry-run command output and status', () => {
     ).toBe(0);
     expect(stdout.mock.calls[0]?.[0]).toContain('FCM: NON-DROP FRAME');
     expect(stderr.mock.calls.some(([text]) => String(text).includes('video-only'))).toBe(true);
+  });
+
+  describe('--report-file', () => {
+    let directory = '';
+    beforeEach(async () => {
+      directory = await mkdtemp(join(tmpdir(), 'hwvac report 日本語 '));
+    });
+    afterEach(async () => {
+      await rm(directory, { recursive: true, force: true });
+    });
+    const report = buildReport({
+      tool: { name: 'test', version: '1' },
+      path: '録画.mp4',
+      totalFrames: 60,
+      timebase: { num: 60, den: 1 },
+      mode: { requested: 'motion', used: 'motion' },
+      settings: {},
+      kept: [{ start: 0, end: 30 }],
+    });
+
+    it.each(['json', 'edl'])('writes %s as UTF-8 and leaves stdout empty', async (format) => {
+      const path = join(directory, `結果.${format}`);
+      const stdout = vi.fn();
+      const args = [...base, '--report', format, '--report-file', path];
+      expect(
+        await runDryRunCli(args, '1', { stdout, stderr: vi.fn() }, () => Promise.resolve(report)),
+      ).toBe(0);
+      expect(stdout).not.toHaveBeenCalled();
+      expect(await readFile(path, 'utf8')).toContain('録画.mp4');
+    });
+
+    it('refuses an existing file or missing folder before analysis', async () => {
+      const existing = join(directory, 'existing.json');
+      await writeFile(existing, 'keep me');
+      const analyze = vi.fn();
+      for (const path of [existing, join(directory, 'missing', 'report.json')]) {
+        const args = [...base, '--report-file', path];
+        expect(await runDryRunCli(args, '1', { stdout: vi.fn(), stderr: vi.fn() }, analyze)).toBe(
+          1,
+        );
+      }
+      expect(analyze).not.toHaveBeenCalled();
+      expect(await readFile(existing, 'utf8')).toBe('keep me');
+    });
+
+    it('does not replace a file created during analysis', async () => {
+      const path = join(directory, 'late.json');
+      const io = { stdout: vi.fn(), stderr: vi.fn() };
+      const status = await runDryRunCli([...base, '--report-file', path], '1', io, async () => {
+        await writeFile(path, 'keep me');
+        return report;
+      });
+      expect(status).toBe(1);
+      expect(await readFile(path, 'utf8')).toBe('keep me');
+    });
+  });
+
+  it('uses the same tool environment variables as doctor, below explicit flags', () => {
+    vi.stubEnv('HWVAC_FFMPEG', '/env/ffmpeg');
+    vi.stubEnv('HWVAC_FFPROBE', '/env/ffprobe');
+    try {
+      expect(parseDryRunArguments([...base, '--ffprobe', '/flag/ffprobe'])).toMatchObject({
+        ffmpeg: '/env/ffmpeg',
+        ffprobe: '/flag/ffprobe',
+      });
+      vi.stubEnv('HWVAC_FFMPEG', '');
+      expect(() => parseDryRunArguments(base)).toThrow(UsageError);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it('does not analyze malformed arguments, exits 2 and emits no JSON', async () => {

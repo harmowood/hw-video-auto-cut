@@ -1,10 +1,28 @@
 import { describe, expect, it, vi } from 'vitest';
 import { diagnoseTool } from '../../src/adapters/ffmpeg-doctor.js';
 
+const RENDER_FILTERS = [
+  'highpass',
+  'lowpass',
+  'trim',
+  'setpts',
+  'asetpts',
+  'settb',
+  'select',
+  'split',
+  'asplit',
+  'apad',
+  'afade',
+  'concat',
+]
+  .map((name) => ` ... ${name} N->N\n`)
+  .join('');
+
 const fixtures: Record<string, string> = {
   '-version': 'ffmpeg version n6.1.1 Copyright',
   '-encoders': ' V....D libx264 description\r\n A....D aac description',
   '-filters':
+    RENDER_FILTERS +
     ' ... scale V->V\n TSC gblur V->V\n ... format V->V\n ... showinfo V->V\n ... crop V->V\n ... adelay A->A\n ... atrim A->A',
   full: '-fps_mode[:<stream_spec>]  set framerate mode',
 };
@@ -25,15 +43,18 @@ describe('FFmpeg dependency diagnosis', () => {
     expect(capture).toHaveBeenCalledWith('/path with spaces/ffmpeg', ['-version']);
   });
 
-  it.each(['adelay', 'atrim'])('requires audio alignment filter %s', async (filter) => {
-    const capture = probe({
-      ...fixtures,
-      '-filters': (fixtures['-filters'] ?? '').replace(filter, 'unused'),
-    });
-    expect((await diagnoseTool('ffmpeg', 'ffmpeg', capture)).problems).toEqual([
-      `Missing filter ${filter}.`,
-    ]);
-  });
+  it.each(['adelay', 'apad', 'lowpass', 'concat'])(
+    'requires analysis/rendering filter %s',
+    async (filter) => {
+      const capture = probe({
+        ...fixtures,
+        '-filters': (fixtures['-filters'] ?? '').replace(` ${filter} `, ' unused '),
+      });
+      expect((await diagnoseTool('ffmpeg', 'ffmpeg', capture)).problems).toEqual([
+        `Missing filter ${filter}.`,
+      ]);
+    },
+  );
 
   it('reports exact feature names rather than accepting descriptions or lookalikes', async () => {
     const capture = probe({

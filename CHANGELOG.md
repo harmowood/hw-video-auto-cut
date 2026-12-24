@@ -10,17 +10,17 @@ Follows the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format and 
 
 #### Added
 
-- Video-only CMX 3600 EDL export from final dry-run intervals (`--report edl`), with exact frame-count NDF/29.97 DF timecodes, limits and metadata checks (#45; editor import/other formats pending).
+- Video-only CMX 3600 EDL export from final dry-run intervals (`--report edl`), with exact frame-count NDF/29.97/59.94 DF timecodes, 48/50/60 fps support, limits and metadata checks (#45; editor import/other formats pending).
 
 - Manual source-time `--keep`/`--cut` ranges in dry-run, applied after smoothing with conflict/bounds checks and rebuilt report mappings (#42; report apply/export pending).
 
 - Opt-in audio-analysis highpass/lowpass filters, dry-run flags, Nyquist validation, report parameters and filter-aware audio cache keys (#46; automatic threshold/BGM logic pending).
 
-- Single-file `--dry-run` CLI producing native JSON reports with explicit thresholds, modes, durations, crop/track selection, decoder versions and `--no-cache` (#8; video export/batch CLI pending).
+- Single-file `--dry-run` CLI producing native JSON reports with explicit thresholds, modes, durations, crop/track selection, decoder versions, `--no-cache` and `--report-file` (#8; video export/batch CLI pending).
 
 - Detection now reuses raw motion/audio levels across threshold and margin changes, with decoder/stream/alignment-aware cache keys and an API bypass; `hwvac cache clear` removes entries (#41).
 
-- Safe rendering API for SDR/CFR input: H.264/AAC MP4 cuts, validated private output, exclusive publication, source protection and cancellation cleanup (#7; CLI/HDR/VFR pending).
+- Safe rendering API for SDR/CFR input: H.264/AAC MP4 cuts, validated private output, exclusive publication, source protection and cancellation cleanup, with a non-overwriting fallback for filesystems without hard links (#7; CLI/HDR/VFR pending).
 
 - Filesystem input discovery and output preflight: recursive selection, generated/output exclusions, relative output structure, canonical collision checks and per-file failures (#6; CLI/stream validation/rendering pending).
 
@@ -53,17 +53,17 @@ Follows the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format and 
 
 #### Added
 
-- 最終dry-run区間から映像のみのCMX 3600 EDL出力(`--report edl`)。NDF・29.97 DFのフレーム時刻、制限・メタデータを検証(#45。編集ソフト読み込み・他形式は未検証・未対応)。
+- 最終dry-run区間から映像のみのCMX 3600 EDL出力(`--report edl`)。NDF・29.97・59.94 DFのフレーム時刻、48/50/60fps対応、制限・メタデータを検証(#45。編集ソフト読み込み・他形式は未検証・未対応)。
 
 - dry-runで元動画の手動範囲 `--keep`・`--cut` に対応。平滑化後に適用し、衝突・境界を検証してレポート時刻対応を再構築(#42。レポートからの再出力は残作業)。
 
 - 任意の音声解析highpass/lowpass、dry-run指定、ナイキスト検証、レポート条件、フィルターを含む音声キャッシュキー(#46。自動閾値・BGM判定は残作業)。
 
-- 単一ファイルの `--dry-run` CLI。明示閾値、モード、時間指定、領域・音声選択、デコーダー版、`--no-cache` を指定しJSONレポートを返す(#8。動画出力・一括CLIは未接続)。
+- 単一ファイルの `--dry-run` CLI。明示閾値、モード、時間指定、領域・音声選択、デコーダー版、`--no-cache`、`--report-file` を指定しJSONレポートを返す(#8。動画出力・一括CLIは未接続)。
 
 - 検出処理で動き・音声の生レベルを再利用し、閾値・余白の変更で再解析を省く。デコーダー・ストリーム・時刻差を含むキャッシュキー、API での無効化、`hwvac cache clear` による削除に対応(#41)。
 
-- SDR・固定 FPS 向けの安全な書き出し API。H.264/AAC MP4 のカット、一時出力の検証、排他的な公開、入力保護、中断時の後片付けに対応(#7。CLI・HDR・VFR は残作業)。
+- SDR・固定 FPS 向けの安全な書き出し API。H.264/AAC MP4 のカット、一時出力の検証、排他的な公開、入力保護、中断時の後片付け、ハードリンク非対応の出力先での上書きしない代替方式に対応(#7。CLI・HDR・VFR は残作業)。
 
 - 入力探索と出力計画。再帰探索、生成物・出力先の除外、相対構造、実パスに基づく衝突検出、ファイル別の失敗に対応(#6。CLI・ストリーム検証・書き出しは未実装)。
 

@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { link, lstat, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
+import { lstat, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { probeMedia, probeVideoTiming } from '../adapters/ffprobe.js';
 import { runCapture } from '../adapters/process.js';
@@ -7,6 +7,7 @@ import type { Interval } from '../core/intervals.js';
 import type { Rational } from '../core/timebase.js';
 import { buildFastForwardGraph } from './fast-forward.js';
 import { buildRenderGraph } from './graph.js';
+import { publishExclusive } from './publish.js';
 
 const hardwareEncoders = ['h264_nvenc', 'h264_videotoolbox', 'h264_qsv', 'h264_amf'] as const;
 type HardwareEncoder = (typeof hardwareEncoders)[number];
@@ -64,7 +65,7 @@ function normalizedSar(value: string | undefined): string {
   return value === undefined || value === '0:1' || value === 'N/A' ? '1:1' : value;
 }
 
-/** Encode and validate privately, then publish via an exclusive hard link (never overwrite). */
+/** Encode and validate privately, then publish under an exclusively claimed name (never overwrite). */
 export async function renderVideo(
   input: string,
   output: string,
@@ -209,24 +210,7 @@ export async function renderVideo(
       currentSource.ino !== sourceInfo.ino
     )
       throw new Error('Source changed during rendering');
-    try {
-      await link(temporary, target);
-    } catch (error) {
-      const code = (error as NodeJS.ErrnoException).code;
-      if (
-        code === 'ENOTSUP' ||
-        code === 'EOPNOTSUPP' ||
-        code === 'ENOSYS' ||
-        code === 'EXDEV' ||
-        code === 'EPERM'
-      ) {
-        throw new Error(
-          'Cannot publish output with an exclusive hard link. Check permissions or choose an output filesystem that supports hard links.',
-          { cause: error },
-        );
-      }
-      throw error;
-    }
+    await publishExclusive(temporary, target);
     return {
       output: target,
       keptFrames,

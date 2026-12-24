@@ -9,8 +9,8 @@ import { maskToIntervals } from '../core/intervals.js';
 import { captureBoundaryImages } from '../adapters/ffmpeg-thumbnails.js';
 import { reportToHtml } from '../report/html.js';
 import { dryRunDefaults, readDryRunConfig, type DryRunDefaults } from './dry-run-config.js';
-import { lstat } from 'node:fs/promises';
-import { extname, resolve } from 'node:path';
+import { lstat, open, rm, stat } from 'node:fs/promises';
+import { dirname, extname, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { probeMedia } from '../adapters/ffprobe.js';
 import { runCapture } from '../adapters/process.js';
@@ -42,6 +42,8 @@ export interface DryRunRequest {
   readonly noCache: boolean;
   readonly reportFormat?: 'json' | 'html' | 'edl';
   readonly dropFrame?: boolean;
+  /** Write the report to this new file instead of stdout; an existing path is never replaced. */
+  readonly reportFile?: string;
   readonly keep?: readonly ManualRange[];
   readonly cut?: readonly ManualRange[];
   readonly profile?: string;
@@ -81,6 +83,7 @@ function parseDryRunOptions(args: string[]) {
       ffmpeg: { type: 'string' },
       ffprobe: { type: 'string' },
       report: { type: 'string' },
+      'report-file': { type: 'string' },
     },
   });
   const seen = new Set<string>();
@@ -137,7 +140,11 @@ export function parseDryRunArguments(args: string[], defaults: DryRunDefaults = 
     const blur = Number(values.blur ?? '9');
     if (!Number.isFinite(blur) || blur < 0 || values.blur?.trim() === '')
       throw new Error('Invalid blur');
-    if (values.ffmpeg === '' || values.ffprobe === '')
+    // Same precedence as `hwvac doctor`, so a passing diagnosis describes the tools used here.
+    const ffmpeg = values.ffmpeg ?? process.env['HWVAC_FFMPEG'] ?? 'ffmpeg';
+    const ffprobe = values.ffprobe ?? process.env['HWVAC_FFPROBE'] ?? 'ffprobe';
+    if (values['report-file']?.trim() === '') throw new Error('Report file path cannot be empty');
+    if (ffmpeg.trim() === '' || ffprobe.trim() === '')
       throw new Error('Executable paths cannot be empty');
     const cutoff = (text: string | undefined): number | undefined => {
       if (text === undefined) return undefined;
@@ -174,11 +181,12 @@ export function parseDryRunArguments(args: string[], defaults: DryRunDefaults = 
       ...(region === undefined ? {} : { region }),
       width: integer(values.width ?? '400', 1),
       blur,
-      ffmpeg: values.ffmpeg ?? 'ffmpeg',
-      ffprobe: values.ffprobe ?? 'ffprobe',
+      ffmpeg,
+      ffprobe,
       noCache: values['no-cache'] ?? false,
       reportFormat: (values.report ?? 'json') as 'json' | 'html' | 'edl',
       dropFrame: values['drop-frame'] ?? false,
+      ...(values['report-file'] === undefined ? {} : { reportFile: values['report-file'] }),
       parallelAnalysis: values['parallel-analysis'] ?? false,
     };
   } catch (error) {
@@ -278,12 +286,38 @@ export async function analyzeDryRun(request: DryRunRequest, version: string): Pr
   });
 }
 
+/** Fail before a long analysis when the report could not be written anyway. */
+async function assertReportFileAvailable(path: string): Promise<void> {
+  try {
+    await lstat(path);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    if (!(await stat(dirname(path))).isDirectory())
+      throw new Error('Report folder is not a directory', { cause: error });
+    return;
+  }
+  throw new Error(`Report file already exists; refusing to overwrite: ${path}`);
+}
+
+/** Create the report exclusively as UTF-8, removing only our own file when writing fails. */
+async function writeReportFile(path: string, text: string): Promise<void> {
+  const handle = await open(path, 'wx');
+  try {
+    await handle.writeFile(text, 'utf8');
+  } catch (error) {
+    await handle.close();
+    await rm(path, { force: true });
+    throw error;
+  }
+  await handle.close();
+}
+
 export interface DryRunIO {
   readonly stdout: (text: string) => void;
   readonly stderr: (text: string) => void;
 }
 
-/** Usage errors exit 2, execution errors exit 1; only successful report text goes to stdout. */
+/** Usage errors exit 2, execution errors exit 1; only successful report text goes to stdout (or --report-file). */
 export async function runDryRunCli(
   args: string[],
   version: string,
@@ -313,6 +347,8 @@ export async function runDryRunCli(
     } catch (error) {
       throw new UsageError(error instanceof Error ? error.message : String(error));
     }
+    const reportFile = request.reportFile === undefined ? undefined : resolve(request.reportFile);
+    if (reportFile !== undefined) await assertReportFileAvailable(reportFile);
     const report = await analyze(request, version);
     io.stderr(`Mode: ${report.mode.requested} -> ${report.mode.used}\n`);
     for (const warning of report.warnings) io.stderr(`[${warning.code}] ${warning.message}\n`);
@@ -329,7 +365,11 @@ export async function runDryRunCli(
       io.stderr(
         'EDL: video-only cuts; match the editor project rate and relink the original source.\n',
       );
-    io.stdout(output);
+    if (reportFile === undefined) io.stdout(output);
+    else {
+      await writeReportFile(reportFile, output);
+      io.stderr(`Report: ${reportFile}\n`);
+    }
     return 0;
   } catch (error) {
     io.stderr(`${error instanceof Error ? error.message : String(error)}\n`);
