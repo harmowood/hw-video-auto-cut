@@ -10,6 +10,8 @@ Follows the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format and 
 
 #### Added
 
+- Rendering accepts recordings with a few missing frames (common just before the end of OBS files) and shows the previous frame there; `filledFrames` reports the count (#7, #16).
+
 - `hwvac <file or folder>` writes cut MP4s to `auto-cut/` or `--output-dir`, with `--recursive`, per-file failures, exit codes and Ctrl+C cleanup ([cutting.md](docs/cutting.md); #6, #7; real recordings unverified).
 
 - Video-only CMX 3600 EDL export from final dry-run intervals (`--report edl`), with exact frame-count NDF/29.97/59.94 DF timecodes, 48/50/60 fps support, limits and metadata checks (#45; editor import/other formats pending).
@@ -54,6 +56,8 @@ Follows the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format and 
 ### [Unreleased]
 
 #### Added
+
+- 少数のフレームが抜けた録画(OBS のファイルでは、末尾の直前によくある)も書き出しに対応し、直前のフレームで埋める。数は `filledFrames` で返す(#7、#16)。
 
 - `hwvac <ファイルまたはフォルダー>` で、カット済みMP4を `auto-cut/` か `--output-dir` へ書き出し。`--recursive`、ファイル別の失敗、終了コード、Ctrl+C時の後片付けに対応([cutting.md](docs/cutting.md)。#6、#7。実録画は未検証)。
 

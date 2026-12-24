@@ -99,7 +99,8 @@ export async function renderVideo(
   const fps = options.timebase.num / options.timebase.den;
   if (!(Number.isFinite(fps) && fps > 0)) throw new Error('Invalid timebase');
   const timing = await probeVideoTiming(source, fps, video.startTime, options.ffprobe);
-  if (!timing.constantFrameRate)
+  // Tolerate dropped frames, not footage that really has a variable frame rate.
+  if (!timing.onFrameGrid || timing.missingFrames > Math.max(3, timing.frameCount / 100))
     throw new Error(
       'Variable frame rate or mismatched timebase is not supported for rendering. For VFR input, convert a copy to CFR, then analyze it again.',
     );
@@ -113,6 +114,14 @@ export async function renderVideo(
     throw new Error('Selected audio stream does not exist');
   if (options.removedSpeed !== undefined && media.audios.length > 0)
     throw new Error('Fast-forward currently requires a video without audio tracks');
+  // OBS recordings often lack one or two frames, usually just before the last one. Hold the previous
+  // frame there, as players and the analysis do, so frame numbers keep matching the decisions.
+  const filled = timing.constantFrameRate
+    ? undefined
+    : {
+        label: '[vfilled]',
+        graph: `[0:v:0]setpts=PTS-STARTPTS,fps=fps=${String(options.timebase.num)}/${String(options.timebase.den)}:round=near[vfilled];`,
+      };
   const fastForward =
     options.removedSpeed === undefined
       ? undefined
@@ -121,11 +130,13 @@ export async function renderVideo(
           options.totalFrames,
           options.timebase,
           options.removedSpeed,
+          filled?.label,
         );
   const graph =
     fastForward ??
     buildRenderGraph(intervals, options.timebase, {
       totalFrames: options.totalFrames,
+      ...(filled === undefined ? {} : { videoInput: filled.label }),
       ...(options.fadeSeconds === undefined ? {} : { fadeSeconds: options.fadeSeconds }),
       ...(audio === undefined
         ? {}
@@ -143,7 +154,7 @@ export async function renderVideo(
   const ffmpeg = options.ffmpeg ?? 'ffmpeg';
   try {
     const graphFile = join(temporaryDirectory, 'filters.txt');
-    await writeFile(graphFile, graph.graph);
+    await writeFile(graphFile, (filled?.graph ?? '') + graph.graph);
     const encodeWithGraph = (graphOption: string) =>
       encode(
         ffmpeg,
@@ -215,6 +226,7 @@ export async function renderVideo(
       output: target,
       keptFrames,
       outputFrames,
+      filledFrames: timing.missingFrames,
       ...(fastForward === undefined ? {} : { speedSegments: fastForward.segments }),
       audioStream: audio?.index,
       allKept: keptFrames === options.totalFrames,

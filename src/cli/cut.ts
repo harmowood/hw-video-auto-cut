@@ -105,6 +105,10 @@ async function cutOne(
         ...(signal === undefined ? {} : { signal }),
       },
     );
+    if (result.filledFrames > 0)
+      io.stderr(
+        `[missing-frames] ${String(result.filledFrames)} missing source frames are shown as the previous frame.\n`,
+      );
     io.stdout(`${result.output}\n`);
   } catch (error) {
     if (created !== undefined) await removeCreatedFolders(folder, created);

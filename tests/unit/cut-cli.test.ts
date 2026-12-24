@@ -50,7 +50,14 @@ describe('cut command', () => {
   const analyze = vi.fn((request: { file: string }) => Promise.resolve(reportFor(request.file)));
   const render = vi.fn(async (_input: string, output: string) => {
     await writeFile(output, 'video');
-    return { output, keptFrames: 30, outputFrames: 30, audioStream: 1, allKept: false };
+    return {
+      output,
+      keptFrames: 30,
+      outputFrames: 30,
+      filledFrames: 0,
+      audioStream: 1,
+      allKept: false,
+    };
   });
   const probe = vi.fn(() =>
     Promise.resolve({ videos: [], audios: [audio], durationSeconds: 1, startTime: 0 }),

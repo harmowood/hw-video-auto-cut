@@ -107,6 +107,17 @@ export async function probeMedia(file: string, ffprobe = 'ffprobe'): Promise<Med
   };
 }
 
+export interface VideoTiming {
+  /** Extent in timebase frames, including skipped ones. */
+  readonly frameCount: number;
+  /** Every timebase frame exists, at its expected time. */
+  readonly constantFrameRate: boolean;
+  /** Every frame is at a timebase position, although some positions may have no frame. */
+  readonly onFrameGrid: boolean;
+  /** Timebase positions without a frame of their own (the previous frame stays on screen). */
+  readonly missingFrames: number;
+}
+
 /**
  * Timebase-frame extent of the selected video, using decoded timestamps rather than container
  * duration (which may include longer audio). Stream the output to keep memory bounded for long clips.
@@ -116,7 +127,7 @@ export async function probeVideoTiming(
   fps: number,
   startSeconds: number,
   ffprobe = 'ffprobe',
-): Promise<{ frameCount: number; constantFrameRate: boolean }> {
+): Promise<VideoTiming> {
   const child = spawn(
     ffprobe,
     [
@@ -137,6 +148,8 @@ export async function probeVideoTiming(
   let count = 0;
   let decoded = 0;
   let constantFrameRate = true;
+  let onFrameGrid = true;
+  let previousIndex = -1;
   let invalid = false;
   let errorText = '';
   lines.on('line', (line) => {
@@ -149,7 +162,11 @@ export async function probeVideoTiming(
     }
     if (Math.abs((timestamp - startSeconds) * fps - decoded) > 0.1) constantFrameRate = false;
     decoded++;
-    count = Math.max(count, roundHalfAwayFromZero((timestamp - startSeconds) * fps) + 1);
+    const position = (timestamp - startSeconds) * fps;
+    const index = roundHalfAwayFromZero(position);
+    if (Math.abs(position - index) > 0.1 || index <= previousIndex) onFrameGrid = false;
+    previousIndex = index;
+    count = Math.max(count, index + 1);
   });
   child.stderr.on('data', (chunk: Buffer) => {
     errorText = (errorText + chunk.toString('utf8')).slice(-1000);
@@ -162,7 +179,7 @@ export async function probeVideoTiming(
       else resolve();
     });
   });
-  return { frameCount: count, constantFrameRate };
+  return { frameCount: count, constantFrameRate, onFrameGrid, missingFrames: count - decoded };
 }
 
 export async function probeVideoFrameCount(

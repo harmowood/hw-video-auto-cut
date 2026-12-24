@@ -350,6 +350,65 @@ describe('safe video rendering', () => {
     await clean();
   });
 
+  it.each([
+    ['one frame before the last', 'not(eq(n,118))', 119],
+    ['several frames, inside and between cuts', 'not(eq(n,10)+eq(n,60)+eq(n,118))', 117],
+  ])('fills missing source frames like an OBS recording: %s', async (_name, select, frames) => {
+    const source = file(`gaps-${String(frames)}.mkv`);
+    // Numbered brightness, millisecond timestamps, 30 fps with holes in an otherwise exact grid.
+    await run(FFMPEG, [
+      '-v',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      `nullsrc=s=32x32:r=30:d=4,geq=lum='16+mod(N*31,180)':cb=128:cr=128,select='${select}'`,
+      '-f',
+      'lavfi',
+      '-i',
+      'sine=d=4',
+      '-fps_mode',
+      'passthrough',
+      '-c:v',
+      'ffv1',
+      '-c:a',
+      'pcm_s16le',
+      source,
+    ]);
+    const output = file(`gaps-${String(frames)}.mp4`);
+    const result = await renderVideo(source, output, kept, options);
+    expect(result).toMatchObject({ outputFrames: 60, filledFrames: 120 - frames });
+    const stats = await run(FFMPEG, [
+      '-v',
+      'error',
+      '-i',
+      output,
+      '-map',
+      '0:v',
+      '-vf',
+      'signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-',
+      '-f',
+      'null',
+      '-',
+    ]);
+    const luma = [...stats.matchAll(/lavfi\.signalstats\.YAVG=([\d.]+)/g)].map((match) =>
+      Number(match[1]),
+    );
+    const missing = (n: number) => n === 118 || (frames === 117 && n === 10);
+    const expected = kept
+      .flatMap(({ start, end }) => Array.from({ length: end - start }, (_, i) => start + i))
+      .map((n) => {
+        let shown = n;
+        while (missing(shown)) shown--;
+        return 16 + ((shown * 31) % 180);
+      });
+    expect(luma).toHaveLength(60);
+    luma.forEach((value, i) => {
+      expect(Math.abs(value - (expected[i] ?? NaN))).toBeLessThanOrEqual(2);
+    });
+    await clean();
+  });
+
   it('renders a filter graph larger than the Windows command line limit', async () => {
     const source = file('many-cuts.mkv');
     const count = 450;

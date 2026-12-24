@@ -18,7 +18,7 @@ node dist/cli/index.js ./recordings --recursive --motion-threshold 0.02 --audio-
 - Written paths go to stdout; progress, warnings and errors go to stderr. Exit status is 0 when every video was written, 1 for any failure, 2 for invalid arguments and 130 when interrupted.
 - The first Ctrl+C stops encoding and removes unfinished files. During analysis it takes effect when the current analysis step ends. A second Ctrl+C ends the process at once and can leave a `.hwvac-*` folder.
 
-Input must be SDR yuv420p with a constant frame rate; see [rendering.md](rendering.md). A variable-frame-rate source is refused only after its analysis has finished. If nothing would be kept, no video is written and the video counts as a failure; if everything would be kept, the whole video is re-encoded and a warning is shown.
+Input must be SDR yuv420p with a constant frame rate; see [rendering.md](rendering.md). A few missing frames, common at the end of OBS recordings, are filled with the previous frame and reported. A variable-frame-rate source is refused only after its analysis has finished. If nothing would be kept, no video is written and the video counts as a failure; if everything would be kept, the whole video is re-encoded and a warning is shown.
 
 Hardware encoding and fast-forward exist only in the rendering API. Progress percentage, a free-space check and cutting from an edited report (#42) are not implemented. Tests use short generated clips; long and real recordings are not validated yet (#16).
 
@@ -40,6 +40,6 @@ node dist/cli/index.js ./recordings --recursive --motion-threshold 0.02 --audio-
 - 書き出したパスは標準出力、進行状況・警告・エラーは標準エラーに出します。終了コードは、すべて成功で0、失敗があれば1、引数不正で2、中断で130です。
 - 1回目の Ctrl+C でエンコードを止め、未完成のファイルを削除します。解析中は、実行中の解析が終わった時点で止まります。2回目の Ctrl+C はすぐに終了し、`.hwvac-*` フォルダーが残ることがあります。
 
-入力は、固定フレームレートの SDR yuv420p だけです([rendering.md](rendering.md) 参照)。可変フレームレートの動画を拒否するのは、解析が終わった後です。何も残らない場合は動画を書かずに失敗とし、すべて残る場合は警告を出して全体を再エンコードします。
+入力は、固定フレームレートの SDR yuv420p だけです([rendering.md](rendering.md) 参照)。OBS の録画の末尾によくある少数のフレーム抜けは、直前のフレームで埋めて、その数を表示します。可変フレームレートの動画を拒否するのは、解析が終わった後です。何も残らない場合は動画を書かずに失敗とし、すべて残る場合は警告を出して全体を再エンコードします。
 
 ハードウェアエンコードと早送りは、書き出し API だけの機能です。進捗率の表示、空き容量の確認、編集したレポートからの書き出し(#42)は未実装です。テストは短い生成素材で行い、長尺・実録画は未検証です(#16)。
