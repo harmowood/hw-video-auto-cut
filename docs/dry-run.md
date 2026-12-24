@@ -55,3 +55,22 @@ node dist/cli/index.js recording.mp4 --dry-run --mode auto --motion-threshold 0.
 Use `--report html` to write a standalone timeline preview to stdout. It includes source intervals, the removed percentage, warnings and up to six JPEG previews near cut boundaries. FFmpeg seeks locally and the document embeds the images for offline review. Thumbnail seeking can be approximate for variable frame rates. Save the output to a separate `.html` file and review the thumbnails before sharing.
 
 `--report html` で、元動画の区間・削減率・警告・カット境界付近のJPEG画像（最大6枚）をまとめたHTMLを標準出力に出します。FFmpegはローカルでフレームを取得し、画像はオフラインで見られるようHTMLに埋め込みます。可変フレームレートではサムネイルの時刻が近似になる場合があります。別の `.html` ファイルへ保存し、共有する前に画像の内容を確認してください。
+
+## Saved settings / 設定の保存
+
+Pass `--config path/to/hwvac.config.json` to reuse settings. You can also pick `--profile live2d`, `commentary`, `game`, or `talk`. Profiles supply the detection mode (motion, combined, combined, and audio respectively). Supply both thresholds in the file or with CLI flags. Explicit flags override the config, which overrides the profile and built-in defaults. The report records the resolved settings and selected profile. Config is loaded only by explicit path.
+
+`--config path/to/hwvac.config.json` で設定を再利用できます。`--profile live2d`・`commentary`・`game`・`talk` も指定でき、検出モードはそれぞれ motion・combined・combined・audio になります。両方の閾値は設定ファイルか引数で指定します。優先順は明示引数、設定ファイル、プロファイル、組み込み既定値です。レポートに解決した設定とプロファイルを記録し、ファイルは明示パスで読み込みます。
+
+```json
+{
+  "schemaVersion": 1,
+  "motion-threshold": "0.02",
+  "audio-threshold": "0.04",
+  "margin-before": "200ms"
+}
+```
+
+Config accepts string values using the corresponding CLI option names for mode, thresholds, margins, minimum lengths, audio stream, region, width and blur. Unknown keys and schema versions produce a usage error.
+
+値は文字列で、キーは対応するCLIオプション名です。モード、閾値、余白、最小長、音声トラック、領域、幅、ぼかしを指定できます。未知のキーやスキーマ版は引数エラーになります。
