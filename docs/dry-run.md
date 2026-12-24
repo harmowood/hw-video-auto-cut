@@ -8,7 +8,7 @@ Refs #8, #6, #17. Build the checkout with `npm ci` and `npm run build`, then run
 node dist/cli/index.js recording.mp4 --dry-run --mode auto --motion-threshold 0.02 --audio-threshold 0.04 --no-cache --report json
 ```
 
-This is a working single-file analysis command. **0.02/0.04 are examples, not calibrated recommended defaults**: both thresholds must be supplied explicitly until real-recording validation (#4, #16). `auto` is the default mode. JSON schema version 1 is printed to stdout; selected mode and warnings go to stderr. Redirect stdout to a separate report path if desired, taking care not to overwrite the input with shell redirection. The CLI itself writes no video or report file. Default caching may write level entries; `--no-cache` bypasses those writes as well as reads.
+This is a working single-file analysis command. **0.02/0.04 are examples, not calibrated recommended defaults**: both thresholds must be supplied explicitly until real-recording validation (#4, #16). `auto` is the default mode. JSON schema version 1 is printed to stdout by default; `--report edl` selects video-only CMX 3600 cuts ([EDL details](edl-export.md)). Selected mode and warnings go to stderr. Redirect stdout to a separate report path if desired, taking care not to overwrite the input with shell redirection. The CLI itself writes no video or report file. Default caching may write level entries; `--no-cache` bypasses those writes as well as reads.
 
 Manual correction is available with repeatable `--keep` / `--cut` source ranges applied after smoothing; see [manual-overrides.md](manual-overrides.md).
 
@@ -17,7 +17,7 @@ Supported options:
 - `--mode motion|audio|combined|auto`; explicit `--motion-threshold`, `--audio-threshold` accept fractions, percentages, or dB via the existing parser (`--audio-threshold=-28dB` for a negative value).
 - `--margin-before`, `--margin-after`, `--min-cut`, `--min-clip`: bare numbers/`s` are seconds, `ms` is milliseconds, `f` is integer frames. Defaults are zero. Negative margins use `--margin-before=-0.2s`; minimum lengths cannot be negative. Durations are converted using the input's rational timebase.
 - `--audio-stream`: nonnegative index among audio tracks. `--region x,y,w,h`: fractions in [0,1] for the existing rectangular motion crop. `--width`: positive integer (default 400); `--blur`: nonnegative sigma (default 9).
-- `--ffmpeg`, `--ffprobe`: executable paths, including spaces; processes receive argument arrays without a shell. `--no-cache` disables cache access. `--report json` is optional and the only supported report format.
+- `--ffmpeg`, `--ffprobe`: executable paths, including spaces; processes receive argument arrays without a shell. `--no-cache` disables cache access. `--report json` is optional; `--report edl` and optional 29.97-only `--drop-frame` select video EDL.
 
 Exactly one regular MP4/MKV/MOV/WebM file is accepted; symlinks, folders and batches are not supported here. A `--` separator allows an input name beginning with a dash. Unknown/duplicate non-repeatable options and malformed values fail before analysis (exit 2). Decode/probe/input failures exit 1 and emit no JSON. Successful analysis exits 0, including all-kept/all-removed outcomes: those are explicitly flagged by report status and warnings. Audio-only mode with entirely silent audio still fails safely. The source's identity and timebase are checked for changes during analysis.
 
@@ -33,7 +33,7 @@ Refs #8、#6、#17。チェックアウトで `npm ci`・`npm run build` を実�
 node dist/cli/index.js recording.mp4 --dry-run --mode auto --motion-threshold 0.02 --audio-threshold 0.04 --no-cache --report json
 ```
 
-単一ファイルを解析する、実装済みのコマンドです。**0.02/0.04 は例で、調整済みの推奨既定値ではありません**。実録画検証(#4、#16)までは両閾値の明示指定が必要です。モードの既定は `auto` です。スキーマ版1のJSONを標準出力へ、選択モードと警告を標準エラーへ出します。必要なら標準出力を別のレポートパスへリダイレクトできますが、シェルのリダイレクトで入力を上書きしないよう注意してください。CLI自体は動画・レポートファイルを書きません。既定のキャッシュはレベルを保存しますが、`--no-cache` で読み書きとも省きます。
+単一ファイルを解析する、実装済みのコマンドです。**0.02/0.04 は例で、調整済みの推奨既定値ではありません**。実録画検証(#4、#16)までは両閾値の明示指定が必要です。モードの既定は `auto` です。既定でスキーマ版1のJSONを標準出力へ、選択モードと警告を標準エラーへ出します。`--report edl` は映像のみのCMX 3600を出します（[EDLの詳細](edl-export.md)）。必要なら標準出力を別のレポートパスへリダイレクトできますが、シェルのリダイレクトで入力を上書きしないよう注意してください。CLI自体は動画・レポートファイルを書きません。既定のキャッシュはレベルを保存しますが、`--no-cache` で読み書きとも省きます。
 
 平滑化後に適用する元動画の手動範囲を、複数の `--keep`・`--cut` で指定できます。[manual-overrides.md](manual-overrides.md) 参照。
 
@@ -42,7 +42,7 @@ node dist/cli/index.js recording.mp4 --dry-run --mode auto --motion-threshold 0.
 - `--mode motion|audio|combined|auto`。必須の `--motion-threshold`・`--audio-threshold` は、既存のパーサーによる割合・パーセント・dB指定に対応します（負値は `--audio-threshold=-28dB`）。
 - `--margin-before`・`--margin-after`・`--min-cut`・`--min-clip`: 裸の数値と `s` は秒、`ms` はミリ秒、`f` は整数フレームです。既定はゼロ。負の余白は `--margin-before=-0.2s` と書き、最小区間長は負にできません。入力の有理数タイムベースで変換します。
 - `--audio-stream`: 音声内の非負番号。`--region x,y,w,h`: 既存の矩形解析領域を [0,1] の割合で指定します。`--width`: 正の整数（既定400）、`--blur`: 非負のsigma（既定9）。
-- `--ffmpeg`・`--ffprobe`: 空白を含む実行パスに対応し、シェルなしの引数配列で起動します。`--no-cache` はキャッシュ読み書きを止めます。`--report json` は省略可能で、JSON以外には未対応です。
+- `--ffmpeg`・`--ffprobe`: 空白を含む実行パスに対応し、シェルなしの引数配列で起動します。`--no-cache` はキャッシュ読み書きを止めます。`--report json` は省略可能です。`--report edl` と任意の `--drop-frame`（29.97のみ）で映像EDLを選べます。
 
 通常のMP4/MKV/MOV/WebMファイルを1つ受け付け、リンク・フォルダー・一括入力は対象外です。ダッシュで始まる名前は `--` の後に置けます。未知・繰り返し不可の重複オプションや不正値は解析前に終了2、不正な入力・検査・デコード失敗は終了1とし、JSONは出しません。解析成功は全保持・全除外も終了0とし、レポートの状態・警告で明示します。audioモードの全編無音は安全側で失敗します。解析中の入力識別情報とタイムベースの変化も検査します。
 

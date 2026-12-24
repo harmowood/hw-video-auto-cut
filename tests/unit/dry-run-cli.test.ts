@@ -85,6 +85,14 @@ describe('dry-run arguments', () => {
     expect(() => parseDryRunArguments([...base, '--keep', 'broken'])).toThrow(UsageError);
   });
 
+  it('accepts EDL/DF output options and rejects DF for JSON', () => {
+    expect(parseDryRunArguments([...base, '--report', 'edl', '--drop-frame'])).toMatchObject({
+      reportFormat: 'edl',
+      dropFrame: true,
+    });
+    expect(() => parseDryRunArguments([...base, '--drop-frame'])).toThrow(UsageError);
+  });
+
   it('requires thresholds, one file and dry-run', () => {
     for (const args of [
       ['file.mp4', '--dry-run'],
@@ -114,6 +122,27 @@ describe('dry-run command output and status', () => {
     expect(stdout).toHaveBeenCalledWith(`${JSON.stringify(report, null, 2)}\n`);
     expect(stderr).toHaveBeenCalledWith('Mode: auto -> motion\n');
     expect(stderr.mock.calls.some(([text]) => String(text).includes('all-removed'))).toBe(true);
+  });
+
+  it('emits video EDL instead of JSON when requested', async () => {
+    const report = buildReport({
+      tool: { name: 'test', version: '1' },
+      path: 'clip.mp4',
+      totalFrames: 60,
+      timebase: { num: 30, den: 1 },
+      mode: { requested: 'motion', used: 'motion' },
+      settings: {},
+      kept: [{ start: 0, end: 30 }],
+    });
+    const stdout = vi.fn();
+    const stderr = vi.fn();
+    expect(
+      await runDryRunCli([...base, '--report', 'edl'], '1', { stdout, stderr }, () =>
+        Promise.resolve(report),
+      ),
+    ).toBe(0);
+    expect(stdout.mock.calls[0]?.[0]).toContain('FCM: NON-DROP FRAME');
+    expect(stderr.mock.calls.some(([text]) => String(text).includes('video-only'))).toBe(true);
   });
 
   it('does not analyze malformed arguments, exits 2 and emits no JSON', async () => {

@@ -1,3 +1,4 @@
+import { reportToEdl } from '../export/edl.js';
 import {
   applyManualOverrides,
   parseManualRange,
@@ -36,6 +37,8 @@ export interface DryRunRequest {
   readonly ffmpeg: string;
   readonly ffprobe: string;
   readonly noCache: boolean;
+  readonly reportFormat?: 'json' | 'edl';
+  readonly dropFrame?: boolean;
   readonly keep?: readonly ManualRange[];
   readonly cut?: readonly ManualRange[];
 }
@@ -48,6 +51,7 @@ function parseDryRunOptions(args: string[]) {
     options: {
       help: { type: 'boolean', short: 'h' },
       'dry-run': { type: 'boolean' },
+      'drop-frame': { type: 'boolean' },
       keep: { type: 'string', multiple: true },
       cut: { type: 'string', multiple: true },
       'no-cache': { type: 'boolean' },
@@ -84,8 +88,10 @@ export function parseDryRunArguments(args: string[]): DryRunRequest {
     if (positionals.length !== 1 || file === undefined || file === '')
       throw new Error('Specify exactly one input file');
     if (values['dry-run'] !== true) throw new Error('--dry-run is required');
-    if (values.report !== undefined && values.report !== 'json')
-      throw new Error('Only --report json is supported');
+    if (values.report !== undefined && !['json', 'edl'].includes(values.report))
+      throw new Error('Supported reports are json and edl');
+    if (values['drop-frame'] && values.report !== 'edl')
+      throw new Error('--drop-frame requires --report edl');
     const mode = values.mode ?? 'auto';
     if (!['motion', 'audio', 'combined', 'auto'].includes(mode))
       throw new Error('Invalid detection mode');
@@ -139,6 +145,8 @@ export function parseDryRunArguments(args: string[]): DryRunRequest {
       ffmpeg: values.ffmpeg ?? 'ffmpeg',
       ffprobe: values.ffprobe ?? 'ffprobe',
       noCache: values['no-cache'] ?? false,
+      reportFormat: values.report === 'edl' ? 'edl' : 'json',
+      dropFrame: values['drop-frame'] ?? false,
     };
   } catch (error) {
     throw new UsageError(error instanceof Error ? error.message : String(error));
@@ -237,7 +245,7 @@ export interface DryRunIO {
   readonly stderr: (text: string) => void;
 }
 
-/** Usage errors exit 2, execution errors exit 1; only successful JSON goes to stdout. */
+/** Usage errors exit 2, execution errors exit 1; only successful report text goes to stdout. */
 export async function runDryRunCli(
   args: string[],
   version: string,
@@ -261,7 +269,15 @@ export async function runDryRunCli(
     const report = await analyze(request, version);
     io.stderr(`Mode: ${report.mode.requested} -> ${report.mode.used}\n`);
     for (const warning of report.warnings) io.stderr(`[${warning.code}] ${warning.message}\n`);
-    io.stdout(reportToJson(report));
+    const output =
+      request.reportFormat === 'edl'
+        ? reportToEdl(report, { dropFrame: request.dropFrame ?? false })
+        : reportToJson(report);
+    if (request.reportFormat === 'edl')
+      io.stderr(
+        'EDL: video-only cuts; match the editor project rate and relink the original source.\n',
+      );
+    io.stdout(output);
     return 0;
   } catch (error) {
     io.stderr(`${error instanceof Error ? error.message : String(error)}\n`);
