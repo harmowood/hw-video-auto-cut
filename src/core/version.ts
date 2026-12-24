@@ -10,6 +10,7 @@ export function helpText(version: string): string {
     'See https://github.com/harmowood/hw-video-auto-cut',
     '',
     'Commands:',
+    '  doctor [--ffmpeg <path>] [--ffprobe <path>]  Check installed media tools',
     '  cache clear     Remove analysis cache entries (HWVAC_CACHE_DIR overrides the directory)',
     '',
     'Dry run:',

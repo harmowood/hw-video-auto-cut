@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { clearCache, defaultCacheDirectory } from '../adapters/level-cache.js';
 import { runDryRunCli } from './dry-run.js';
+import { runDoctor } from './doctor.js';
 import { helpText } from '../core/version.js';
 
 function readVersion(): string {
@@ -17,6 +18,9 @@ if (args.length === 1 && (args[0] === '--version' || args[0] === '-v')) {
   console.log(version);
 } else if (args.length === 0 || (args.length === 1 && (args[0] === '--help' || args[0] === '-h'))) {
   console.log(helpText(version));
+} else if (args[0] === 'doctor') {
+  if (args.slice(1).some((arg) => arg === '--help' || arg === '-h')) console.log(helpText(version));
+  else process.exitCode = await runDoctor(args.slice(1));
 } else if (args.length === 2 && args[0] === 'cache' && args[1] === 'clear') {
   try {
     const removed = await clearCache(defaultCacheDirectory());

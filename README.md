@@ -4,7 +4,7 @@
 
 ## English
 
-> **Status: pre-release. Single-file `--dry-run` analysis and JSON reports are available from a built checkout.** Video export and directory processing are not connected to the CLI yet. The examples under "Planned usage" remain future design; see [dry-run instructions](docs/dry-run.md) for the working command.
+> **Status: pre-release. Single-file `--dry-run` analysis with JSON/HTML/EDL reports, `cache clear` and the `doctor` command are available from a built checkout.** Video export and directory processing are not connected to the CLI yet. The examples under "Planned usage" remain future design; see [dry-run instructions](docs/dry-run.md) for the working command.
 
 This project aims to be a cross-platform CLI that detects low-motion and silent segments in long recordings (for example, OBS captures), removes the unneeded parts, and produces a cut video plus timing information (a JSON report) for review.
 
@@ -23,6 +23,9 @@ This project aims to be a cross-platform CLI that detects low-motion and silent 
 
 - Node.js 24 or later (`engines` is `>=24`).
 - FFmpeg and ffprobe, version 6.1 or later, on your `PATH` (or given by explicit path). Automatic download of a pinned build when none is found is planned (see [ADR 0002](docs/adr/0002-ffmpeg-acquisition.md)); it is not implemented yet.
+
+
+From a built checkout, run `node dist/cli/index.js doctor` to check both installed tools. The command checks the minimum version and lists missing FFmpeg features required by the accepted design. It reads explicit paths from `--ffmpeg` and `--ffprobe` first, then `HWVAC_FFMPEG` and `HWVAC_FFPROBE`, then uses `PATH`. Exit status is 0 when both checks pass, 1 for a dependency problem and 2 for invalid arguments.
 
 ### Planned usage (not available yet)
 
@@ -71,7 +74,7 @@ Work items are tracked in [Issues](https://github.com/harmowood/hw-video-auto-cu
 
 ## 日本語
 
-> **状態: リリース前。ビルドしたチェックアウトで、単一ファイルの `--dry-run` 解析とJSONレポートを使えます。** 動画出力とフォルダー処理はCLI未接続です。「使い方(予定)」は今後の設計で、動作するコマンドは [dry-runの手順](docs/dry-run.md) を参照してください。
+> **状態: リリース前。ビルドしたチェックアウトで、単一ファイルの `--dry-run` 解析(JSON・HTML・EDL のレポート)、`cache clear`、`doctor` コマンドを使えます。** 動画出力とフォルダー処理はCLI未接続です。「使い方(予定)」は今後の設計で、動作するコマンドは [dry-runの手順](docs/dry-run.md) を参照してください。
 
 OBS などで録画した長時間動画から、変化の少ない区間や無音区間を検出して不要な部分を省き、カット済み動画と確認用の時間情報(JSON レポート)を生成する、クロスプラットフォームの CLI を目指すプロジェクトです。
 
@@ -90,6 +93,9 @@ OBS などで録画した長時間動画から、変化の少ない区間や無�
 
 - Node.js 24 以上(`engines` は `>=24`)。
 - FFmpeg と ffprobe(6.1 以上)が `PATH` 上にあること(または明示パスの指定)。見つからないときに、固定した版を自動でダウンロードする機能は予定です([ADR 0002](docs/adr/0002-ffmpeg-acquisition.md))。まだ実装されていません。
+
+
+ビルド済みのチェックアウトで `node dist/cli/index.js doctor` を実行すると、両ツールの最低バージョンと設計上必要な FFmpeg 機能を確認できます。各ツールの優先順は `--ffmpeg`・`--ffprobe` の明示パス、`HWVAC_FFMPEG`・`HWVAC_FFPROBE`、`PATH` です。終了コードは両方成功で 0、依存ツールの問題で 1、引数不正で 2 です。
 
 ### 使い方(予定。まだ使えません)
 
