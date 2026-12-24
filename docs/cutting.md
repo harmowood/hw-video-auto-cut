@@ -1,0 +1,45 @@
+# Cutting videos / 動画のカット
+
+## English
+
+Refs #6, #7. From a built checkout, run the command without `--dry-run` to analyze a recording and write the cut video:
+
+```sh
+node dist/cli/index.js recording.mkv --mode combined --motion-threshold 0.02 --audio-threshold 0.04 --margin-before 0.2s --margin-after 0.2s
+node dist/cli/index.js ./recordings --recursive --motion-threshold 0.02 --audio-threshold 0.04 --output-dir ./edited
+```
+
+0.02/0.04 are examples, not calibrated defaults (#16). Check the planned cuts with [`--dry-run`](dry-run.md) first; with the same settings, cutting keeps the same frames.
+
+- Output is `auto-cut/<name>.cut.mp4` beside the source, or the same relative path under `--output-dir`. The source and existing files are never changed: an existing output is reported as a failure. See [input-discovery.md](input-discovery.md).
+- A folder is processed one video at a time, without subfolders unless `--recursive` is given. A failed video does not stop the rest.
+- All analysis options of dry-run apply. `--keep`/`--cut` need a single file; `--report`, `--report-file` and `--drop-frame` need `--dry-run`.
+- One audio track is written: track 0, or the one chosen with `--audio-stream`. A warning is shown when the source has more.
+- Written paths go to stdout; progress, warnings and errors go to stderr. Exit status is 0 when every video was written, 1 for any failure, 2 for invalid arguments and 130 when interrupted.
+- The first Ctrl+C stops encoding and removes unfinished files. During analysis it takes effect when the current analysis step ends. A second Ctrl+C ends the process at once and can leave a `.hwvac-*` folder.
+
+Input must be SDR yuv420p with a constant frame rate; see [rendering.md](rendering.md). A few missing frames, common at the end of OBS recordings, are filled with the previous frame and reported. A variable-frame-rate source is refused only after its analysis has finished. If nothing would be kept, no video is written and the video counts as a failure; if everything would be kept, the whole video is re-encoded and a warning is shown.
+
+Hardware encoding and fast-forward exist only in the rendering API. Progress percentage, a free-space check and cutting from an edited report (#42) are not implemented. Tests use short generated clips; long and real recordings are not validated yet (#16).
+
+## 日本語
+
+Refs #6、#7。ビルドしたチェックアウトで、`--dry-run` を付けずに実行すると、録画を解析してカット済みの動画を書き出します。
+
+```sh
+node dist/cli/index.js recording.mkv --mode combined --motion-threshold 0.02 --audio-threshold 0.04 --margin-before 0.2s --margin-after 0.2s
+node dist/cli/index.js ./recordings --recursive --motion-threshold 0.02 --audio-threshold 0.04 --output-dir ./edited
+```
+
+0.02/0.04 は例で、調整済みの既定値ではありません(#16)。先に [`--dry-run`](dry-run.md) で予定のカットを確認してください。同じ設定なら、同じフレームが残ります。
+
+- 出力は、元動画の隣の `auto-cut/<名前>.cut.mp4`、または `--output-dir` の下の同じ相対パスです。元動画と既存のファイルは変更せず、出力が既にあれば失敗として報告します。[input-discovery.md](input-discovery.md) を参照してください。
+- フォルダーは1本ずつ処理します。`--recursive` がなければサブフォルダーは対象外です。1本が失敗しても、残りを続けます。
+- dry-run の解析オプションをすべて使えます。`--keep`・`--cut` は単一ファイルだけ、`--report`・`--report-file`・`--drop-frame` は `--dry-run` だけで使えます。
+- 書き出す音声は1トラックです(既定はトラック0、`--audio-stream` で選択)。元動画に複数あれば警告します。
+- 書き出したパスは標準出力、進行状況・警告・エラーは標準エラーに出します。終了コードは、すべて成功で0、失敗があれば1、引数不正で2、中断で130です。
+- 1回目の Ctrl+C でエンコードを止め、未完成のファイルを削除します。解析中は、実行中の解析が終わった時点で止まります。2回目の Ctrl+C はすぐに終了し、`.hwvac-*` フォルダーが残ることがあります。
+
+入力は、固定フレームレートの SDR yuv420p だけです([rendering.md](rendering.md) 参照)。OBS の録画の末尾によくある少数のフレーム抜けは、直前のフレームで埋めて、その数を表示します。可変フレームレートの動画を拒否するのは、解析が終わった後です。何も残らない場合は動画を書かずに失敗とし、すべて残る場合は警告を出して全体を再エンコードします。
+
+ハードウェアエンコードと早送りは、書き出し API だけの機能です。進捗率の表示、空き容量の確認、編集したレポートからの書き出し(#42)は未実装です。テストは短い生成素材で行い、長尺・実録画は未検証です(#16)。

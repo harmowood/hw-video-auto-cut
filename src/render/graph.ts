@@ -11,6 +11,8 @@ export interface RenderGraphOptions {
     readonly sampleRate: number;
   };
   readonly fadeSeconds?: number;
+  /** Label of the video input in the filter graph (default `[0:v:0]`). */
+  readonly videoInput?: string;
 }
 
 /** Build separate normalized, trimmed segments and concatenate them on a zero-based timeline. */
@@ -32,7 +34,7 @@ export function buildRenderGraph(
   if (intervals.length === 0) throw new Error('No kept intervals; no video will be written');
   const n = intervals.length;
   const parts = [
-    `[0:v:0]setpts=PTS-STARTPTS,split=${String(n)}${intervals.map((_, i) => `[vi${String(i)}]`).join('')}`,
+    `${options.videoInput ?? '[0:v:0]'}setpts=PTS-STARTPTS,split=${String(n)}${intervals.map((_, i) => `[vi${String(i)}]`).join('')}`,
   ];
   const { audio } = options;
   if (audio !== undefined) {

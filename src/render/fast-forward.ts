@@ -14,6 +14,7 @@ export function buildFastForwardGraph(
   totalFrames: number,
   rate: Rational,
   speed: number,
+  videoInput = '[0:v:0]',
 ) {
   if (!Number.isSafeInteger(speed) || speed < 2 || speed > 64)
     throw new Error('Fast-forward speed must be an integer from 2 to 64');
@@ -39,7 +40,7 @@ export function buildFastForwardGraph(
   });
 
   const ids = segments.map((_, index) => String(index));
-  const split = `[0:v:0]split=${String(ids.length)}${ids.map((id) => `[in${id}]`).join('')}`;
+  const split = `${videoInput}split=${String(ids.length)}${ids.map((id) => `[in${id}]`).join('')}`;
   const branches = segments.map(({ source, frameStep }, i) => {
     const select = frameStep === 1 ? '' : `,select='not(mod(n,${String(frameStep)}))'`;
     return `[in${String(i)}]trim=start_frame=${String(source.start)}:end_frame=${String(source.end)}${select},setpts=PTS-STARTPTS[part${String(i)}]`;

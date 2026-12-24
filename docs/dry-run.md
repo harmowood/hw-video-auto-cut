@@ -26,7 +26,7 @@ Exactly one regular MP4/MKV/MOV/WebM file is accepted; symlinks, folders and bat
 
 Reports contain tool and decoder/probe versions, requested/effective mode, observed audio state, resolved Unorm16 thresholds, frame-based margins/minimum lengths, analysis parameters, actual crop coordinates (null for whole frame), kept/removed intervals and source-to-output mapping. See [report-format.md](report-format.md). There is no rendering step; the report's output timeline describes a planned cut. Full analysis still costs decoding: dry-run is not a quick metadata-only operation. Metadata is probed to resolve durations before detection and again inside detection. Long-recording cost remains unmeasured (#16).
 
-The command depends on cache integration PR #68; its PR is based on that branch. Directory discovery (#69), actual video export (#70), batch failure aggregation and automatic FFmpeg acquisition (#9) remain separate. Local validation uses Linux / Node 24 / FFmpeg 7.1.5, with Windows/Linux in PR CI; macOS CI remains disabled.
+To write the video or process a folder, use the [cut command](cutting.md). Automatic FFmpeg acquisition (#9) is not implemented. Local validation uses Linux / Node 24 / FFmpeg 7.1.5, with Windows/Linux in PR CI; macOS CI remains disabled.
 
 ## 日本語
 
@@ -54,7 +54,7 @@ node dist/cli/index.js recording.mp4 --dry-run --mode auto --motion-threshold 0.
 
 レポートはツールとFFmpeg/ffprobeの版、指定・実際のモード、音声状態、解決済みUnorm16閾値、フレーム単位の余白・最小長、解析条件、実際のクロップ座標（全体ならnull）、保持・除外区間、元と出力の時刻対応を含みます。[report-format.md](report-format.md) も参照してください。書き出し工程はなく、出力側の時刻は予定です。dry-runもデコードが必要で、安価なメタデータ確認ではありません。時間指定の解決用にメタデータを検査し、検出処理内でも検査します。長尺のコストは未測定です(#16)。
 
-このコマンドはキャッシュ接続PR #68に依存し、そのブランチを基準にPRを作成します。フォルダー探索(#69)、動画出力(#70)、一括失敗の集計、FFmpeg自動取得(#9)は別作業です。ローカル検証はLinux / Node 24 / FFmpeg 7.1.5で、Windows/LinuxはPR CI対象、macOS CIは無効です。
+動画の書き出しとフォルダーの処理には、[カットのコマンド](cutting.md) を使います。FFmpeg自動取得(#9)は未実装です。ローカル検証はLinux / Node 24 / FFmpeg 7.1.5で、Windows/LinuxはPR CI対象、macOS CIは無効です。
 
 ## HTML preview / HTMLプレビュー
 

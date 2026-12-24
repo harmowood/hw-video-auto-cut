@@ -2,7 +2,7 @@
 
 ## English
 
-Refs #7. `renderVideo(input, output, kept, options)` in `src/render/render.ts` produces H.264/yuv420p video and AAC audio in MP4. Supply the authoritative rational timebase, total video-frame extent and half-open kept intervals from detection. Output's parent directory must already exist. This API is not connected to the CLI yet.
+Refs #7. `renderVideo(input, output, kept, options)` in `src/render/render.ts` produces H.264/yuv420p video and AAC audio in MP4. Supply the authoritative rational timebase, total video-frame extent and half-open kept intervals from detection. Output's parent directory must already exist. The CLI uses it through the [cut command](cutting.md).
 
 Supported input is SDR yuv420p with a constant frame cadence. Every decoded video timestamp is checked against the supplied timebase (within 0.1 timebase frame); mismatched timing and VFR are rejected before encoding. This check tolerates timestamp rounding and is not a general VFR conversion policy. Known PQ/HLG transfer metadata and non-yuv420p pixels are rejected. HDR tone mapping, high-bit-depth and other pixel formats remain unsupported. Tests include integer and 30000/1001 frame rates and non-square sample aspect ratio.
 
@@ -12,11 +12,13 @@ Rendering creates a private `.hwvac-*` directory beside the target, encodes insi
 
 `signal` supports cancellation. An encoding abort waits for the FFmpeg process to close before deleting its private directory. Cancellation is also checked between stages and before publication; metadata probing and validation may finish before cancellation is observed. `finally` removes temporary files on normal failures and cancellation. Forced process termination, power loss, filesystem failures and adversarial directory replacement can defeat cleanup; this is not a sandbox against concurrent hostile filesystem changes. OS errors (permissions, disk full, missing binaries) propagate with their diagnostics. No source deletion or overwrite is attempted.
 
-Tests use generated media for AV cuts, no audio, selected audio, delayed audio synchronization, all-kept/all-removed, existing output protection, concurrent publication, encoder startup failure, cancellation during encoding, HDR/VFR rejection, NTSC timing and pixel aspect preservation. Long-recording/4K/device validation (#16), additional audio tracks, discontinuous audio timestamps, metadata/subtitles/attachments, CLI orchestration, report persistence, free-space preflight and a user-facing error taxonomy remain pending. Existing CI covers Windows/Linux; macOS CI is disabled.
+Tests use generated media for AV cuts, no audio, selected audio, delayed audio synchronization, all-kept/all-removed, existing output protection, concurrent publication, encoder startup failure, cancellation during encoding, HDR/VFR rejection, NTSC timing and pixel aspect preservation. Long-recording/4K/device validation (#16), additional audio tracks, discontinuous audio timestamps, metadata/subtitles/attachments, report persistence, free-space preflight and a user-facing error taxonomy remain pending. Existing CI covers Windows/Linux; macOS CI is disabled.
+
+A recording may lack a few frames as long as the others sit on the timebase grid: up to three, or 1% of its length if that is more. OBS files often lack one or two just before the last frame. The previous frame is shown in their place, so frame numbers and audio stay aligned, and `filledFrames` reports how many were missing. Larger gaps are treated as VFR and refused.
 
 ## 日本語
 
-Refs #7。`src/render/render.ts` の `renderVideo(input, output, kept, options)` は、H.264/yuv420p 映像と AAC 音声の MP4 を生成します。検出結果の有理数タイムベース・映像の総フレーム数・半開の保持区間を渡します。出力先の親フォルダーは既存である必要があります。CLI への接続は未実装です。
+Refs #7。`src/render/render.ts` の `renderVideo(input, output, kept, options)` は、H.264/yuv420p 映像と AAC 音声の MP4 を生成します。検出結果の有理数タイムベース・映像の総フレーム数・半開の保持区間を渡します。出力先の親フォルダーは既存である必要があります。CLI では[カットのコマンド](cutting.md)から使います。
 
 対応入力は、一定のフレーム間隔を持つ SDR yuv420p です。デコードしたすべての映像時刻を指定タイムベースと照合し（許容はタイムベースの 0.1 フレーム以内）、不一致と VFR をエンコード前に拒否します。時刻の丸めを許容する確認であり、一般的な VFR 変換方針ではありません。既知の PQ/HLG 伝達特性と yuv420p 以外の画素形式は拒否します。HDR のトーンマッピング、高ビット深度、他の画素形式は未対応です。整数 FPS、30000/1001、非正方形ピクセルのアスペクト比をテストしています。
 
@@ -26,7 +28,9 @@ Refs #7。`src/render/render.ts` の `renderVideo(input, output, kept, options)`
 
 `signal` で中断できます。エンコード中の中断では FFmpeg の終了を待ってから一時フォルダーを削除します。段階間と公開前にも中断を確認しますが、メタデータ検査・出力検証は、完了まで中断が反映されない場合があります。通常の失敗・中断は `finally` で一時ファイルを削除します。強制終了・停電・ファイルシステム障害・悪意ある同時のフォルダー置換では後片付けができない場合があり、敵対的な同時変更に対するサンドボックスではありません。権限・容量不足・ツール不在などの OS エラーは診断付きで伝え、元動画の削除・上書きは行いません。
 
-生成素材で、映像・音声のカット、音声なし、音声選択、遅延音声の同期、全保持・全除外、既存出力保護、同時公開、エンコーダー起動失敗、エンコード中の中断、HDR/VFR 拒否、NTSC・ピクセル比の維持を検証します。長尺・4K・実機検証(#16)、追加音声トラック、音声時刻の不連続、メタデータ・字幕・添付、CLI 接続、レポート保存、空き容量の事前確認、利用者向けエラー分類は残作業です。既存 CI は Windows/Linux 対象で、macOS CI は無効です。
+生成素材で、映像・音声のカット、音声なし、音声選択、遅延音声の同期、全保持・全除外、既存出力保護、同時公開、エンコーダー起動失敗、エンコード中の中断、HDR/VFR 拒否、NTSC・ピクセル比の維持を検証します。長尺・4K・実機検証(#16)、追加音声トラック、音声時刻の不連続、メタデータ・字幕・添付、レポート保存、空き容量の事前確認、利用者向けエラー分類は残作業です。既存 CI は Windows/Linux 対象で、macOS CI は無効です。
+
+他のフレームがタイムベースの位置にそろっていれば、少数のフレームが抜けた録画も受け付けます(3フレームまで。長さの1%がそれより多ければ、1%まで)。OBS のファイルは、最後のフレームの直前が1〜2枚抜けていることがよくあります。抜けた位置には直前のフレームを表示し、フレーム番号と音声のずれを防ぎます。抜けた数は `filledFrames` で返します。それより多い場合は VFR として拒否します。
 
 ## Fast-forward / 早送り
 

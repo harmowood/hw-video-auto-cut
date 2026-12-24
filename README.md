@@ -4,7 +4,7 @@
 
 ## English
 
-> **Status: pre-release. Single-file `--dry-run` analysis with JSON/HTML/EDL reports, `cache clear` and the `doctor` command are available from a built checkout.** Video export and directory processing are not connected to the CLI yet. The examples under "Planned usage" remain future design; see [dry-run instructions](docs/dry-run.md) for the working command.
+> **Status: pre-release. Single-file `--dry-run` analysis with JSON/HTML/EDL reports, `cache clear` and the `doctor` command are available from a built checkout, and so is writing cut videos from a file or folder.** Thresholds are not calibrated and long or real recordings are not validated yet. The npm package is not published, so the examples under "Planned usage" remain future design; see the [cutting](docs/cutting.md) and [dry-run](docs/dry-run.md) instructions for the working commands.
 
 This project aims to be a cross-platform CLI that detects low-motion and silent segments in long recordings (for example, OBS captures), removes the unneeded parts, and produces a cut video plus timing information (a JSON report) for review.
 
@@ -50,7 +50,7 @@ The option names are provisional. The first run on a recording should use `--dry
 
 ### Known limitations
 
-- Nothing can be run end to end yet (see the status above).
+- Output is limited to H.264/AAC MP4 from constant-frame-rate SDR sources, with one audio track ([details](docs/cutting.md)).
 - The detection is verified only against generated clips and against Auto-Editor's own results; real OBS recordings, long files, 4K, and variable-frame-rate screen captures have not been validated yet (Issue #16). Thresholds depend on the recording and the default values are not decided.
 - A constantly playing background track keeps audio detection "on", and always-moving screen elements (clocks, meters) keep motion detection "on"; regions (and, later, flicker handling) help but are not a guarantee.
 - Windows and Linux are tested on every change; macOS is supported but its CI job is informational because GitHub's macOS runners are often unavailable. **At the moment the macOS CI job is switched off altogether, so macOS is not tested automatically.**
@@ -74,7 +74,7 @@ Work items are tracked in [Issues](https://github.com/harmowood/hw-video-auto-cu
 
 ## 日本語
 
-> **状態: リリース前。ビルドしたチェックアウトで、単一ファイルの `--dry-run` 解析(JSON・HTML・EDL のレポート)、`cache clear`、`doctor` コマンドを使えます。** 動画出力とフォルダー処理はCLI未接続です。「使い方(予定)」は今後の設計で、動作するコマンドは [dry-runの手順](docs/dry-run.md) を参照してください。
+> **状態: リリース前。ビルドしたチェックアウトで、単一ファイルの `--dry-run` 解析(JSON・HTML・EDL のレポート)、`cache clear`、`doctor` コマンドと、ファイル・フォルダーからのカット済み動画の書き出しを使えます。** 閾値は未調整で、長尺・実録画は未検証です。npm パッケージは未公開のため、「使い方(予定)」は今後の設計です。動作するコマンドは [カットの手順](docs/cutting.md) と [dry-runの手順](docs/dry-run.md) を参照してください。
 
 OBS などで録画した長時間動画から、変化の少ない区間や無音区間を検出して不要な部分を省き、カット済み動画と確認用の時間情報(JSON レポート)を生成する、クロスプラットフォームの CLI を目指すプロジェクトです。
 
@@ -120,7 +120,7 @@ npx --package hw-video-auto-cut hwvac ./recording.mp4 --mode audio --audio-strea
 
 ### 既知の制約
 
-- 現時点では、最初から最後まで動かすことはできません(上の状態を参照)。
+- 書き出しは、固定フレームレートの SDR 動画から、音声1トラックの H.264/AAC MP4 を作る場合だけに対応しています([詳細](docs/cutting.md))。
 - 検出は、生成した動画と、Auto-Editor 自身の結果との比較でしか検証していません。実際の OBS の録画、長時間、4K、可変フレームレートの画面録画は、まだ検証していません(Issue #16)。閾値は録画によって変わり、既定値は未決定です。
 - 常時流れている BGM は、音声の検出を「ずっとオン」にし、常に動く画面の要素(時計、メーター)は、動きの検出を「ずっとオン」にします。領域の指定(将来はちらつきの扱いも)で軽減できますが、保証はできません。
 - Windows と Linux は、変更のたびにテストします。macOS は対象ですが、GitHub の macOS ランナーが使えないことが多いため、CI のジョブは参考情報です。 **現時点では、macOS の CI のジョブは、完全に止めているため、macOS は自動ではテストされません。**
