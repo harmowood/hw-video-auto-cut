@@ -6,6 +6,8 @@ import {
   type ManualRange,
 } from '../core/manual.js';
 import { maskToIntervals } from '../core/intervals.js';
+import { captureBoundaryImages } from '../adapters/ffmpeg-thumbnails.js';
+import { reportToHtml } from '../report/html.js';
 import { lstat } from 'node:fs/promises';
 import { extname, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -37,7 +39,7 @@ export interface DryRunRequest {
   readonly ffmpeg: string;
   readonly ffprobe: string;
   readonly noCache: boolean;
-  readonly reportFormat?: 'json' | 'edl';
+  readonly reportFormat?: 'json' | 'html' | 'edl';
   readonly dropFrame?: boolean;
   readonly keep?: readonly ManualRange[];
   readonly cut?: readonly ManualRange[];
@@ -88,8 +90,8 @@ export function parseDryRunArguments(args: string[]): DryRunRequest {
     if (positionals.length !== 1 || file === undefined || file === '')
       throw new Error('Specify exactly one input file');
     if (values['dry-run'] !== true) throw new Error('--dry-run is required');
-    if (values.report !== undefined && !['json', 'edl'].includes(values.report))
-      throw new Error('Supported reports are json and edl');
+    if (values.report !== undefined && !['json', 'html', 'edl'].includes(values.report))
+      throw new Error('Supported report formats are json, html and edl');
     if (values['drop-frame'] && values.report !== 'edl')
       throw new Error('--drop-frame requires --report edl');
     const mode = values.mode ?? 'auto';
@@ -145,7 +147,7 @@ export function parseDryRunArguments(args: string[]): DryRunRequest {
       ffmpeg: values.ffmpeg ?? 'ffmpeg',
       ffprobe: values.ffprobe ?? 'ffprobe',
       noCache: values['no-cache'] ?? false,
-      reportFormat: values.report === 'edl' ? 'edl' : 'json',
+      reportFormat: (values.report ?? 'json') as 'json' | 'html' | 'edl',
       dropFrame: values['drop-frame'] ?? false,
     };
   } catch (error) {
@@ -272,7 +274,12 @@ export async function runDryRunCli(
     const output =
       request.reportFormat === 'edl'
         ? reportToEdl(report, { dropFrame: request.dropFrame ?? false })
-        : reportToJson(report);
+        : request.reportFormat === 'html'
+          ? reportToHtml(
+              report,
+              await captureBoundaryImages(report, request.file, request.ffmpeg, request.ffprobe),
+            )
+          : reportToJson(report);
     if (request.reportFormat === 'edl')
       io.stderr(
         'EDL: video-only cuts; match the editor project rate and relink the original source.\n',
