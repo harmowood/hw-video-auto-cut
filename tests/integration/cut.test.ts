@@ -172,6 +172,8 @@ describe('cut command with real tools', () => {
       'libx264',
       '-c:a',
       'aac',
+      '-output_ts_offset',
+      '0.5',
       source,
     ]);
     const args = ['--removed-speed', '8', '--cut', '1-3'];
@@ -180,8 +182,8 @@ describe('cut command with real tools', () => {
       '0.0.0',
     );
     expect(report.mode.used).toBe('motion');
-    // The AAC tracks start 21 ms before the video, which must not shift the frames.
-    expect((await probeMedia(source, FFPROBE)).startTime).toBeLessThan(0);
+    // FFmpeg subtracts the start of the file from its times, which must not shift the frames.
+    expect((await probeMedia(source, FFPROBE)).startTime).toBeGreaterThan(0.4);
     expect(report.input.frames).toBe(120);
     expect(report.kept[0]).toMatchObject({ start_frame: 1, end_frame: 30 }); // Frame 0 has no motion.
     expect(report.removed).toContainEqual(expect.objectContaining({ start_frame: 30 }));
