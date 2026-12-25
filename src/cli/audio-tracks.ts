@@ -36,8 +36,11 @@ export function formatAudioTracks(
 ): string[] {
   if (audios.length < 2) return [];
   const used = selected ?? 0;
+  const allQuiet = levels?.every((level) => level.activeRatio === 0) ?? false;
+  // Advice to pick the voice track makes no sense when no track has any sound to pick.
+  const advice = allQuiet ? '' : ' Choose the track that holds only the voice with --audio-stream.';
   const lines = [
-    `[audio-tracks] ${String(audios.length)} audio tracks found; only track ${String(used)} is used. Choose the track that holds only the voice with --audio-stream.`,
+    `[audio-tracks] ${String(audios.length)} audio tracks found; only track ${String(used)} is used.${advice}`,
   ];
   for (const { index, title } of audios) {
     const level = levels?.find((candidate) => candidate.index === index);
@@ -53,8 +56,7 @@ export function formatAudioTracks(
     lines.push(`  ${index === used ? '*' : ' '} ${String(index)}${displayTitle(title)}${detail}`);
   }
   if (levels === undefined) return lines;
-  if (levels.every((level) => level.activeRatio === 0))
-    lines.push('[audio-tracks-quiet] No audio track reaches the audio threshold.');
+  if (allQuiet) lines.push('[audio-tracks-quiet] No audio track reaches the audio threshold.');
   else if (levels.find((level) => level.index === used)?.activeRatio === 0)
     lines.push(
       `[audio-track-quiet] Track ${String(used)} never reaches the audio threshold, but another track does.`,

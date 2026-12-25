@@ -37,9 +37,9 @@ describe('audio track warning', () => {
     expect(formatAudioTracks(audios, [level(0, 5, 0), level(1, 9000, 0.5)], undefined)).toContain(
       '[audio-track-quiet] Track 0 never reaches the audio threshold, but another track does.',
     );
-    expect(formatAudioTracks(audios, [level(0, 5, 0), level(1, 0, 0)], 1)).toContain(
-      '[audio-tracks-quiet] No audio track reaches the audio threshold.',
-    );
+    const quiet = formatAudioTracks(audios, [level(0, 5, 0), level(1, 0, 0)], 1);
+    expect(quiet[0]).toBe('[audio-tracks] 2 audio tracks found; only track 1 is used.');
+    expect(quiet).toContain('[audio-tracks-quiet] No audio track reaches the audio threshold.');
   });
 
   it('keeps control characters and long names in a file from affecting the terminal', () => {
