@@ -23,8 +23,8 @@ export interface SilenceDependencies {
   readonly measurePeaks?: typeof measureAudioPeaks;
 }
 
-/** One 16-bit step; anything fainter counts as silence. */
-const AUDIBLE_DB = 20 * Math.log10(1 / 32768);
+/** Just below one 16-bit step (-90.309 dB); anything fainter counts as silence. */
+const AUDIBLE_DB = -90.31;
 
 /** A track title for the terminal: one short line without control or direction characters. */
 function displayTitle(title: string | undefined): string {

@@ -125,7 +125,7 @@ describe('silence check for fast-forward', () => {
   });
 
   it('refuses any sound, even below the threshold, and passes on failures', async () => {
-    await expect(check([-Infinity, -90])).rejects.toThrow('1 (peak -90.0 dB)');
+    await expect(check([-Infinity, -90.308999])).rejects.toThrow('1 (peak -90.3 dB)');
     await expect(
       requireSilentAudio(request, {
         probe: () => Promise.resolve({ durationSeconds: 1, videos: [], audios: [track(0)] }),

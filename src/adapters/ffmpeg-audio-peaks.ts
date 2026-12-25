@@ -35,10 +35,13 @@ export async function measureAudioPeaks(
     },
   );
   return tracks.map((track) => {
-    const line = new RegExp(`^\\[astats@t${track} @ [^\\]]*\\] Peak level dB: (\\S+)`, 'm');
-    const text = line.exec(stderr)?.[1];
-    const peak = text === '-inf' ? -Infinity : Number(text ?? 'NaN');
-    if (Number.isNaN(peak)) throw new Error(`Cannot measure the sound of audio track ${track}`);
-    return peak;
+    // A track that changes its sample rate or channels midway reports once for each part.
+    const line = new RegExp(`^\\[astats@t${track} @ [^\\]]*\\] Peak level dB: (\\S+)`, 'gm');
+    const peaks = [...stderr.matchAll(line)].map(([, text]) =>
+      text === '-inf' ? -Infinity : Number(text),
+    );
+    if (peaks.length === 0 || peaks.some(Number.isNaN))
+      throw new Error(`Cannot measure the sound of audio track ${track}`);
+    return Math.max(...peaks);
   });
 }

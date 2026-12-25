@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, expect, it } from 'vitest';
@@ -25,4 +25,17 @@ it('finds sound that a mono, low-rate or shortest-track check would miss', async
   const peaks = await measureAudioPeaks(file, 3, { ffmpeg: FFMPEG });
   expect(peaks).toEqual([-Infinity, expect.closeTo(-6, 0), -Infinity]);
   await expect(measureAudioPeaks(file, 4, { ffmpeg: FFMPEG })).rejects.toThrow();
+});
+
+it('finds sound after the format of a track changes midway', async () => {
+  const parts = [
+    ['anullsrc=r=44100:cl=mono:d=1', 'silent.aac'],
+    ['sine=f=440:r=48000:d=1,volume=4,aformat=channel_layouts=stereo', 'tone.aac'],
+  ].map(([source = '', name = '']) => ({ source, path: join(directory, name) }));
+  for (const { source, path } of parts)
+    await run(FFMPEG, ['-v', 'error', '-f', 'lavfi', '-i', source, '-c:a', 'aac', path]);
+  const file = join(directory, 'joined.aac');
+  await writeFile(file, Buffer.concat(await Promise.all(parts.map(({ path }) => readFile(path)))));
+  const [peak] = await measureAudioPeaks(file, 1, { ffmpeg: FFMPEG });
+  expect(peak).toBeGreaterThan(-12);
 });
