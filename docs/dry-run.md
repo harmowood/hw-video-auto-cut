@@ -18,7 +18,7 @@ Supported options:
 
 - `--mode motion|audio|combined|auto`; explicit `--motion-threshold`, `--audio-threshold` accept fractions, percentages, or dB via the existing parser (`--audio-threshold=-28dB` for a negative value).
 - `--margin-before`, `--margin-after`, `--min-cut`, `--min-clip`: bare numbers/`s` are seconds, `ms` is milliseconds, `f` is integer frames. Defaults are zero. Negative margins use `--margin-before=-0.2s`; minimum lengths cannot be negative. Durations are converted using the input's rational timebase.
-- `--audio-stream`: nonnegative index among audio tracks. `--region x,y,w,h`: fractions in [0,1] for the existing rectangular motion crop. `--width`: positive integer (default 400); `--blur`: nonnegative sigma (default 9).
+- `--audio-stream`: nonnegative index among audio tracks. A source with several tracks gets a [list of them](cutting.md) on stderr. `--region x,y,w,h`: fractions in [0,1] for the existing rectangular motion crop. `--width`: positive integer (default 400); `--blur`: nonnegative sigma (default 9).
 - `--ffmpeg`, `--ffprobe`: executable paths, including spaces; processes receive argument arrays without a shell. `--no-cache` disables cache access. `--report json` is optional and selects the default format; `--report html` selects the offline preview, and `--report edl` with the optional `--drop-frame` (29.97/59.94 only) selects video EDL. Without the flags, `HWVAC_FFMPEG` and `HWVAC_FFPROBE` are used before `PATH`, as in `hwvac doctor`.
 - `--report-file <file>`: write the selected report as UTF-8 to a new file instead of stdout. An existing file or a missing folder is an error (exit 1) before analysis starts. Prefer this to `>` in Windows PowerShell 5.1, which saves redirected text as UTF-16 and garbles non-ASCII paths in HTML.
 
@@ -46,7 +46,7 @@ node dist/cli/index.js recording.mp4 --dry-run --mode auto --motion-threshold 0.
 
 - `--mode motion|audio|combined|auto`。必須の `--motion-threshold`・`--audio-threshold` は、既存のパーサーによる割合・パーセント・dB指定に対応します（負値は `--audio-threshold=-28dB`）。
 - `--margin-before`・`--margin-after`・`--min-cut`・`--min-clip`: 裸の数値と `s` は秒、`ms` はミリ秒、`f` は整数フレームです。既定はゼロ。負の余白は `--margin-before=-0.2s` と書き、最小区間長は負にできません。入力の有理数タイムベースで変換します。
-- `--audio-stream`: 音声内の非負番号。`--region x,y,w,h`: 既存の矩形解析領域を [0,1] の割合で指定します。`--width`: 正の整数（既定400）、`--blur`: 非負のsigma（既定9）。
+- `--audio-stream`: 音声内の非負番号。複数トラックの動画では、[一覧](cutting.md)を標準エラーに出します。`--region x,y,w,h`: 既存の矩形解析領域を [0,1] の割合で指定します。`--width`: 正の整数（既定400）、`--blur`: 非負のsigma（既定9）。
 - `--ffmpeg`・`--ffprobe`: 空白を含む実行パスに対応し、シェルなしの引数配列で起動します。`--no-cache` はキャッシュ読み書きを止めます。`--report json` は省略可能で、既定の形式です。`--report html` でオフラインのプレビュー、`--report edl` と任意の `--drop-frame`（29.97・59.94のみ）で映像EDLを選べます。指定がなければ、`hwvac doctor` と同じく `HWVAC_FFMPEG`・`HWVAC_FFPROBE`、`PATH` の順に使います。
 - `--report-file <file>`: 選んだ形式のレポートを、標準出力の代わりに新しいファイルへUTF-8で保存します。既存のファイルや存在しないフォルダーは、解析前にエラー（終了1）とします。Windows PowerShell 5.1の `>` はUTF-16で保存し、HTML内の日本語パスなどが文字化けするため、こちらを使ってください。
 

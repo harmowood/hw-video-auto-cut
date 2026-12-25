@@ -8,6 +8,7 @@ import {
 import { maskToIntervals } from '../core/intervals.js';
 import { captureBoundaryImages } from '../adapters/ffmpeg-thumbnails.js';
 import { reportToHtml } from '../report/html.js';
+import { describeAudioTracks } from './audio-tracks.js';
 import { dryRunDefaults, readDryRunConfig, type DryRunDefaults } from './dry-run-config.js';
 import { lstat, open, rm, stat } from 'node:fs/promises';
 import { dirname, extname, resolve } from 'node:path';
@@ -355,6 +356,7 @@ export async function runDryRunCli(
   version: string,
   io: DryRunIO,
   analyze: typeof analyzeDryRun = analyzeDryRun,
+  describeTracks: typeof describeAudioTracks = describeAudioTracks,
 ): Promise<number> {
   try {
     if (args.some((arg) => arg === '--help' || arg === '-h')) {
@@ -372,6 +374,7 @@ export async function runDryRunCli(
     const request = await withConfig(args, parseDryRunArguments);
     const reportFile = request.reportFile === undefined ? undefined : resolve(request.reportFile);
     if (reportFile !== undefined) await assertReportFileAvailable(reportFile);
+    for (const line of await describeTracks(request)) io.stderr(`${line}\n`);
     const report = await analyze(request, version);
     io.stderr(`Mode: ${report.mode.requested} -> ${report.mode.used}\n`);
     for (const warning of report.warnings) io.stderr(`[${warning.code}] ${warning.message}\n`);

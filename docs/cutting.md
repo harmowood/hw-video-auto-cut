@@ -14,7 +14,16 @@ node dist/cli/index.js ./recordings --recursive --motion-threshold 0.02 --audio-
 - Output is `auto-cut/<name>.cut.mp4` beside the source, or the same relative path under `--output-dir`. The source and existing files are never changed: an existing output is reported as a failure. See [input-discovery.md](input-discovery.md).
 - A folder is processed one video at a time, without subfolders unless `--recursive` is given. A failed video does not stop the rest.
 - All analysis options of dry-run apply. `--keep`/`--cut` need a single file; `--report`, `--report-file` and `--drop-frame` need `--dry-run`.
-- One audio track is written: track 0, or the one chosen with `--audio-stream`. A warning is shown when the source has more.
+- One audio track is written: track 0, or the one chosen with `--audio-stream`. When the source has more, all tracks are listed before the analysis (also in a dry-run), so that you can pick the one that holds only the voice:
+
+  ```text
+  [audio-tracks] 3 audio tracks found; only track 0 is used. Choose the track that holds only the voice with --audio-stream.
+    * 0 "Track1": peak -1.2 dB, above the audio threshold 74.8% of the time
+      1 "Track2": peak -6.0 dB, above the audio threshold 20.5% of the time
+      2 "Track3": silent
+  ```
+
+  `*` marks the track in use. A track that is above the threshold for less of the time leaves more to cut, but hwvac does not judge which one is the voice. Tracks with the same sound are pointed out, and a separate warning appears when the track in use, or every track, never reaches the threshold. The values are measured in one extra pass over the file, in mono at 16 kHz, so they can differ slightly from the detection.
 - Written paths go to stdout; progress, warnings and errors go to stderr. Exit status is 0 when every video was written, 1 for any failure, 2 for invalid arguments and 130 when interrupted.
 - The first Ctrl+C stops encoding and removes unfinished files. During analysis it takes effect when the current analysis step ends. A second Ctrl+C ends the process at once and can leave a `.hwvac-*` folder.
 
@@ -36,7 +45,16 @@ node dist/cli/index.js ./recordings --recursive --motion-threshold 0.02 --audio-
 - 出力は、元動画の隣の `auto-cut/<名前>.cut.mp4`、または `--output-dir` の下の同じ相対パスです。元動画と既存のファイルは変更せず、出力が既にあれば失敗として報告します。[input-discovery.md](input-discovery.md) を参照してください。
 - フォルダーは1本ずつ処理します。`--recursive` がなければサブフォルダーは対象外です。1本が失敗しても、残りを続けます。
 - dry-run の解析オプションをすべて使えます。`--keep`・`--cut` は単一ファイルだけ、`--report`・`--report-file`・`--drop-frame` は `--dry-run` だけで使えます。
-- 書き出す音声は1トラックです(既定はトラック0、`--audio-stream` で選択)。元動画に複数あれば警告します。
+- 書き出す音声は1トラックです(既定はトラック0、`--audio-stream` で選択)。元動画に複数あれば、解析の前に全トラックを一覧で表示します(dry-run でも同じ)。声だけが入ったトラックを選ぶ目安にしてください。
+
+  ```text
+  [audio-tracks] 3 audio tracks found; only track 0 is used. Choose the track that holds only the voice with --audio-stream.
+    * 0 "Track1": peak -1.2 dB, above the audio threshold 74.8% of the time
+      1 "Track2": peak -6.0 dB, above the audio threshold 20.5% of the time
+      2 "Track3": silent
+  ```
+
+  `*` は使用中のトラックです。各行に、名前、最大音量、音声の閾値を超えている時間の割合を示します。割合が小さいほど切れる部分は多くなりますが、どれが声かは hwvac では判定しません。中身が同じトラックはその旨を示し、使用中のトラックや全トラックが一度も閾値に届かない場合は、別の警告を出します。値は、ファイル全体をもう一度読み、16kHz のモノラルにして測るため、検出時の値と少し異なることがあります。
 - 書き出したパスは標準出力、進行状況・警告・エラーは標準エラーに出します。終了コードは、すべて成功で0、失敗があれば1、引数不正で2、中断で130です。
 - 1回目の Ctrl+C でエンコードを止め、未完成のファイルを削除します。解析中は、実行中の解析が終わった時点で止まります。2回目の Ctrl+C はすぐに終了し、`.hwvac-*` フォルダーが残ることがあります。
 

@@ -1,9 +1,9 @@
 import { lstat, mkdir, rmdir } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
-import { probeMedia } from '../adapters/ffprobe.js';
 import { helpText } from '../core/version.js';
 import { discoverInputs, type InputJob } from '../input/discover.js';
 import { renderVideo } from '../render/render.js';
+import { describeAudioTracks } from './audio-tracks.js';
 import {
   analyzeDryRun,
   parseAnalysisArguments,
@@ -25,7 +25,7 @@ export interface CutDependencies {
   readonly signal?: AbortSignal;
   readonly analyze?: typeof analyzeDryRun;
   readonly render?: typeof renderVideo;
-  readonly probe?: typeof probeMedia;
+  readonly describeTracks?: typeof describeAudioTracks;
 }
 
 const message = (error: unknown): string =>
@@ -69,15 +69,12 @@ async function cutOne(
     signal,
     analyze = analyzeDryRun,
     render = renderVideo,
-    probe = probeMedia,
+    describeTracks = describeAudioTracks,
   } = dependencies;
   const analysis = { ...request.analysis, file: job.input };
   const before = await lstat(job.input);
-  const media = await probe(job.input, analysis.ffprobe);
-  if (media.audios.length > 1)
-    io.stderr(
-      `[audio-tracks] ${String(media.audios.length)} audio tracks found; only track ${String(analysis.audioStream ?? 0)} is analyzed and written (choose with --audio-stream).\n`,
-    );
+  for (const line of await describeTracks(analysis, signal === undefined ? {} : { signal }))
+    io.stderr(`${line}\n`);
   const report = await analyze(analysis, version);
   signal?.throwIfAborted();
   io.stderr(`Mode: ${report.mode.requested} -> ${report.mode.used}\n`);

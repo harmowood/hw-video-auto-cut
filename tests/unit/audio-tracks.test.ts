@@ -1,0 +1,88 @@
+import { describe, expect, it, vi } from 'vitest';
+import { describeAudioTracks, formatAudioTracks } from '../../src/cli/audio-tracks.js';
+
+const track = (index: number, title?: string) => ({
+  index,
+  sampleRate: 48000,
+  channels: 2,
+  startTime: 0,
+  ...(title === undefined ? {} : { title }),
+});
+const level = (index: number, peak: number, activeRatio: number) => ({ index, peak, activeRatio });
+
+describe('audio track warning', () => {
+  it('lists names, levels, activity and identical tracks, and marks the used one', () => {
+    expect(
+      formatAudioTracks(
+        [track(0, 'Mix'), track(1, 'Mic'), track(2), track(3)],
+        [
+          level(0, 65535, 0.748),
+          level(1, 32768, 0.205),
+          { ...level(2, 65535, 0.748), sameAs: 0 },
+          level(3, 0, 0),
+        ],
+        1,
+      ),
+    ).toEqual([
+      '[audio-tracks] 4 audio tracks found; only track 1 is used. Choose the track that holds only the voice with --audio-stream.',
+      '    0 "Mix": peak 0.0 dB, above the audio threshold 74.8% of the time',
+      '  * 1 "Mic": peak -6.0 dB, above the audio threshold 20.5% of the time',
+      '    2: peak 0.0 dB, above the audio threshold 74.8% of the time, same sound as track 0',
+      '    3: silent',
+    ]);
+  });
+
+  it('points out a quiet selected track and entirely quiet sources', () => {
+    const audios = [track(0), track(1)];
+    expect(formatAudioTracks(audios, [level(0, 5, 0), level(1, 9000, 0.5)], undefined)).toContain(
+      '[audio-track-quiet] Track 0 never reaches the audio threshold, but another track does.',
+    );
+    expect(formatAudioTracks(audios, [level(0, 5, 0), level(1, 0, 0)], 1)).toContain(
+      '[audio-tracks-quiet] No audio track reaches the audio threshold.',
+    );
+  });
+
+  it('keeps control characters and long names in a file from affecting the terminal', () => {
+    const lines = formatAudioTracks(
+      [track(0, 'a\u001b[31m\nb\u202e'), track(1, 'あ'.repeat(50))],
+      undefined,
+      undefined,
+    );
+    expect(lines.slice(1)).toEqual(['  * 0 "a [31m b"', `    1 "${'あ'.repeat(40)}..."`]);
+  });
+
+  it('is silent for one track, and only lists names when measuring fails', async () => {
+    const request = { file: 'a.mkv', audioThreshold: 1311, ffmpeg: 'f', ffprobe: 'p' };
+    const media = { videos: [], durationSeconds: 1 };
+    const measure = vi.fn(() => Promise.reject(new Error('decode')));
+    const describeWith = (count: number) =>
+      describeAudioTracks(request, {
+        probe: () => Promise.resolve({ ...media, audios: [track(0), track(1)].slice(0, count) }),
+        measure,
+      });
+    expect(await describeWith(1)).toEqual([]);
+    expect(measure).not.toHaveBeenCalled();
+    expect((await describeWith(2)).slice(1)).toEqual(['  * 0', '    1']);
+    expect(
+      await describeAudioTracks(request, { probe: () => Promise.reject(new Error('x')) }),
+    ).toEqual([]);
+  });
+
+  it('stops when interrupted while measuring', async () => {
+    const controller = new AbortController();
+    await expect(
+      describeAudioTracks(
+        { file: 'a.mkv', audioThreshold: 1311, ffmpeg: 'f', ffprobe: 'p' },
+        {
+          signal: controller.signal,
+          probe: () =>
+            Promise.resolve({ videos: [], durationSeconds: 1, audios: [track(0), track(1)] }),
+          measure: () => {
+            controller.abort();
+            return Promise.reject(new Error('aborted'));
+          },
+        },
+      ),
+    ).rejects.toThrow();
+  });
+});

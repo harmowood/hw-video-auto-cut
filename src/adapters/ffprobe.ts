@@ -26,6 +26,8 @@ export interface AudioStreamInfo {
   readonly sampleRate: number;
   readonly channels: number;
   readonly startTime: number;
+  /** Track name stored in the file, when it has one. */
+  readonly title?: string;
 }
 
 export interface MediaInfo {
@@ -47,6 +49,7 @@ interface ProbeStream {
   pix_fmt?: string;
   sample_rate?: string;
   channels?: number;
+  tags?: { title?: string };
 }
 
 interface ProbeOutput {
@@ -95,6 +98,7 @@ export async function probeMedia(file: string, ffprobe = 'ffprobe'): Promise<Med
         sampleRate: numberOr(stream.sample_rate, 0),
         channels: stream.channels ?? 0,
         startTime: numberOr(stream.start_time, 0),
+        ...(stream.tags?.title === undefined ? {} : { title: stream.tags.title }),
       });
     }
   }

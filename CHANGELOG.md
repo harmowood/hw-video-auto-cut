@@ -10,6 +10,8 @@ Follows the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format and 
 
 #### Added
 
+- Sources with several audio tracks get a list of names, peak levels, share of time above the audio threshold and identical or silent tracks, before cutting and in dry-run (#5, #16).
+
 - Rendering accepts recordings with a few missing frames (common just before the end of OBS files) and shows the previous frame there; `filledFrames` reports the count (#7, #16).
 
 - `hwvac <file or folder>` writes cut MP4s to `auto-cut/` or `--output-dir`, with `--recursive`, per-file failures, exit codes and Ctrl+C cleanup ([cutting.md](docs/cutting.md); #6, #7; real recordings unverified).
@@ -61,6 +63,8 @@ Follows the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format and 
 ### [Unreleased]
 
 #### Added
+
+- 音声トラックが複数ある動画では、カットの前と dry-run で、各トラックの名前、最大音量、音声の閾値を超える時間の割合、同じ中身・無音のトラックを一覧表示する(#5、#16)。
 
 - 少数のフレームが抜けた録画(OBS のファイルでは、末尾の直前によくある)も書き出しに対応し、直前のフレームで埋める。数は `filledFrames` で返す(#7、#16)。
 
