@@ -29,7 +29,7 @@ node dist/cli/index.js ./recordings --recursive --motion-threshold 0.02 --audio-
 
 Input must be SDR yuv420p with a constant frame rate; see [rendering.md](rendering.md). A few missing frames, common at the end of OBS recordings, are filled with the previous frame and reported. A variable-frame-rate source is refused only after its analysis has finished. If nothing would be kept, no video is written and the video counts as a failure; if everything would be kept, the whole video is re-encoded and a warning is shown.
 
-Hardware encoding and fast-forward exist only in the rendering API. Progress percentage, a free-space check and cutting from an edited report (#42) are not implemented. Tests use short generated clips; long and real recordings are not validated yet (#16).
+Hardware encoding and fast-forward exist only in the rendering API. Progress percentage, a free-space check and cutting from an edited report (#42) are not implemented. Tests use short generated clips. One 46-minute 30 fps gameplay recording was cut at 423 points on Windows with FFmpeg 9.1, with sound within 1 ms; other long recordings are not validated yet (#16).
 
 ## 日本語
 
@@ -60,4 +60,4 @@ node dist/cli/index.js ./recordings --recursive --motion-threshold 0.02 --audio-
 
 入力は、固定フレームレートの SDR yuv420p だけです([rendering.md](rendering.md) 参照)。OBS の録画の末尾によくある少数のフレーム抜けは、直前のフレームで埋めて、その数を表示します。可変フレームレートの動画を拒否するのは、解析が終わった後です。何も残らない場合は動画を書かずに失敗とし、すべて残る場合は警告を出して全体を再エンコードします。
 
-ハードウェアエンコードと早送りは、書き出し API だけの機能です。進捗率の表示、空き容量の確認、編集したレポートからの書き出し(#42)は未実装です。テストは短い生成素材で行い、長尺・実録画は未検証です(#16)。
+ハードウェアエンコードと早送りは、書き出し API だけの機能です。進捗率の表示、空き容量の確認、編集したレポートからの書き出し(#42)は未実装です。テストは短い生成素材で行います。実際の録画では、46分・30fpsのゲーム録画1本を Windows・FFmpeg 9.1 で423か所カットし、音のずれが 1ms 以内であることを確認しました。ほかの長い録画は未検証です(#16)。

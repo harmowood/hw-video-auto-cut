@@ -54,6 +54,8 @@ Follows the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format and 
 
 #### Changed
 
+- Checking frame times now decodes on every CPU core, and cutting in `audio` mode does it once per source instead of twice; long recordings spend less time before encoding (#16).
+
 - All Markdown files now contain English and Japanese in the same file
 
 ## 日本語
@@ -107,5 +109,7 @@ Follows the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format and 
 - `hwvac doctor` が、FFmpeg 9.1 の2文字のフィルター記号を受け付けるようにした。全フィルターを不足と表示していた問題を修正。
 
 #### Changed
+
+- フレーム時刻の確認で、全CPUコアを使ってデコードするようにした。`audio` モードのカットでは、元動画1本につき2回行っていた確認を1回にした。長い録画で、エンコードを始めるまでの時間が短くなる(#16)。
 
 - すべての Markdown ファイルを、英語と日本語を同一ファイルに記載する形式にした

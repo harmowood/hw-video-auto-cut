@@ -1,4 +1,6 @@
 import { spawn } from 'node:child_process';
+import { stat } from 'node:fs/promises';
+import { resolve as resolvePath } from 'node:path';
 import { createInterface } from 'node:readline';
 import { roundHalfAwayFromZero } from '../core/units.js';
 import { parseRational, type Rational } from '../core/timebase.js';
@@ -124,7 +126,8 @@ export interface VideoTiming {
 
 /**
  * Timebase-frame extent of the selected video, using decoded timestamps rather than container
- * duration (which may include longer audio). Stream the output to keep memory bounded for long clips.
+ * duration (which may include longer audio). This decodes the whole video, so the latest result is
+ * kept: cutting needs the same source once for the analysis and once for rendering.
  */
 export async function probeVideoTiming(
   file: string,
@@ -132,11 +135,36 @@ export async function probeVideoTiming(
   startSeconds: number,
   ffprobe = 'ffprobe',
 ): Promise<VideoTiming> {
+  const currentKey = async (): Promise<string> => {
+    const { dev, ino, size, mtimeNs, ctimeNs } = await stat(file, { bigint: true });
+    const identity = [resolvePath(file), dev, ino, size, mtimeNs, ctimeNs];
+    return [...identity, fps, startSeconds, ffprobe].join('\0');
+  };
+  const key = await currentKey();
+  if (latestTiming?.key === key) return latestTiming.timing;
+  const timing = await decodeVideoTiming(file, fps, startSeconds, ffprobe);
+  // A file that changed during the decode may not match either state, so do not keep its result.
+  if ((await currentKey()) === key) latestTiming = { key, timing };
+  return timing;
+}
+
+let latestTiming: { readonly key: string; readonly timing: VideoTiming } | undefined;
+
+/** Stream the output to keep memory bounded for long clips. */
+async function decodeVideoTiming(
+  file: string,
+  fps: number,
+  startSeconds: number,
+  ffprobe: string,
+): Promise<VideoTiming> {
   const child = spawn(
     ffprobe,
     [
       '-v',
       'error',
+      // ffprobe decodes with one thread by default; 0 uses every core.
+      '-threads',
+      '0',
       '-select_streams',
       'v:0',
       '-show_frames',
