@@ -45,6 +45,11 @@ Follows the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format and 
 - Core logic ported from Auto-Editor (thresholds, `or`/`and` masks, margin, smoothing, intervals, timebase, units) and motion/audio level analysis through FFmpeg; verified against Auto-Editor 31.11.0 built from source (`docs/comparison-auto-editor.md`)
 - Golden data from Auto-Editor (`tests/golden/`) and an opt-in exact comparison test
 
+#### Fixed
+
+- Rendering joins video and audio separately, renumbers the joined frames and gives audio segments exact sample counts. Many cuts in files with rounded video timestamps (such as MKV with millisecond timestamps) could delay the audio and fail with `Output frame count validation failed`; NTSC frame rates could shift the audio by rounding (#7, #16).
+- `hwvac doctor` accepts the two-character filter flags listed by FFmpeg 9.1 instead of reporting every filter as missing.
+
 #### Changed
 
 - All Markdown files now contain English and Japanese in the same file
@@ -91,6 +96,11 @@ Follows the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format and 
 - README: 必要なもの、使い方(予定)、既知の制約。リモート・オフライン環境の手順
 - Auto-Editor から移植したコアのロジック(閾値、`or`/`and` のマスク、余白、平滑化、区間、タイムベース、単位)と、FFmpeg を通した動き・音声のレベル解析。ソースからビルドした Auto-Editor 31.11.0 で検証(`docs/comparison-auto-editor.md`)
 - Auto-Editor のゴールデンデータ(`tests/golden/`)と、任意参加の完全一致の比較テスト
+
+#### Fixed
+
+- 映像と音声を別々に連結し、連結後のフレーム番号の振り直しと、音声区間のサンプル数の調整を行うようにした。映像の時刻が丸められたファイル(時刻がミリ秒単位のMKVなど)でカットが多いと、音声が遅れたり `Output frame count validation failed` で失敗したりする問題と、NTSCのフレームレートで丸めにより音声がずれうる問題を修正(#7、#16)。
+- `hwvac doctor` が、FFmpeg 9.1 の2文字のフィルター記号を受け付けるようにした。全フィルターを不足と表示していた問題を修正。
 
 #### Changed
 

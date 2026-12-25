@@ -71,7 +71,8 @@ export async function diagnoseTool(
         capture(executable, ['-hide_banner', '-h', 'full']),
       ]);
       const availableEncoders = listedNames(encoders, /^[VAS][A-Z.]{5}$/);
-      const availableFilters = listedNames(filters, /^[T.][S.][C.]$/);
+      // FFmpeg 9.1 lists two flags (TS) where older releases list three (TSC).
+      const availableFilters = listedNames(filters, /^[T.][S.][C.]?$/);
       for (const name of REQUIRED_ENCODERS) {
         if (!availableEncoders.has(name)) problems.push(`Missing encoder ${name}.`);
       }

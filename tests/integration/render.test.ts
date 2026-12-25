@@ -436,6 +436,128 @@ describe('safe video rendering', () => {
     expect(result.keptFrames).toBe(count * 2);
   }, 60000);
 
+  it.each([
+    { name: '30 fps, 48 kHz', num: 30, den: 1, sampleRate: 48000 },
+    {
+      name: '30000/1001 fps, 44.1 kHz, audio starting late, one missing frame',
+      num: 30000,
+      den: 1001,
+      sampleRate: 44100,
+      audioDelay: 0.5,
+      missingFrame: 1000,
+    },
+    {
+      name: '30000/1001 fps, 44.1 kHz, audio starting early',
+      num: 30000,
+      den: 1001,
+      sampleRate: 44100,
+      audioDelay: -0.5,
+    },
+    {
+      // Every kept interval is 2135.47 samples long, so per-interval rounding never cancels out.
+      name: '30000/1001 fps, 8 kHz, intervals that all round the same way',
+      num: 30000,
+      den: 1001,
+      sampleRate: 8000,
+      count: 200,
+      period: 15,
+      keptPerPeriod: 8,
+    },
+  ])(
+    'keeps audio and video together over many cuts in an MKV ($name)',
+    async ({
+      num,
+      den,
+      sampleRate,
+      audioDelay = 0,
+      missingFrame = -1,
+      count = 140,
+      period = 37,
+      keptPerPeriod = 26,
+    }) => {
+      const totalFrames = count * period;
+      const seconds = (frame: number) => (frame * den) / num;
+      // White picture and tone start together in the second-last kept interval, where any drift has
+      // piled up. The audio then ends before the last interval, which must be padded with silence.
+      const marker = (count - 2) * period + 4;
+      const audioEnd = (count - 2) * period + keptPerPeriod;
+      const id = `${String(sampleRate)}-${String(audioDelay)}`;
+      const source = file(`mkv-sync-${id}.mkv`);
+      const output = file(`mkv-sync-${id}.mp4`);
+      await run(FFMPEG, [
+        '-v',
+        'error',
+        ...(audioDelay < 0 ? ['-itsoffset', String(-audioDelay)] : []),
+        '-f',
+        'lavfi',
+        '-i',
+        `color=black:s=16x16:r=${String(num)}/${String(den)},drawbox=c=white:t=fill:enable='gte(n,${String(marker)})',select='not(eq(n,${String(missingFrame)}))'`,
+        ...(audioDelay > 0 ? ['-itsoffset', String(audioDelay)] : []),
+        '-f',
+        'lavfi',
+        '-i',
+        `aevalsrc='if(gte(t,${String(seconds(marker) - audioDelay)}),0.5*sin(2*PI*1000*t),0)':s=${String(sampleRate)}:d=${String(seconds(audioEnd) - audioDelay)}`,
+        '-frames:v',
+        String(missingFrame < 0 ? totalFrames : totalFrames - 1),
+        '-fps_mode',
+        'passthrough',
+        '-c:v',
+        'libx264',
+        '-preset',
+        'ultrafast',
+        '-pix_fmt',
+        'yuv420p',
+        '-c:a',
+        'pcm_s16le',
+        source,
+      ]);
+      const intervals = Array.from({ length: count }, (_, index) => ({
+        start: index * period,
+        end: index * period + keptPerPeriod,
+      }));
+      const result = await renderVideo(source, output, intervals, {
+        ...options,
+        timebase: { num, den },
+        totalFrames,
+        fadeSeconds: 0,
+      });
+      expect(result.outputFrames).toBe(count * keptPerPeriod);
+      expect(result.filledFrames).toBe(missingFrame < 0 ? 0 : 1);
+
+      const expectedFrame = (count - 2) * keptPerPeriod + 4;
+      const pixels = join(directory, `mkv-sync-${id}.gray`);
+      await run(FFMPEG, [
+        '-v',
+        'error',
+        '-i',
+        output,
+        '-vf',
+        'scale=1:1,format=gray',
+        '-f',
+        'rawvideo',
+        pixels,
+      ]);
+      expect((await readFile(pixels)).findIndex((value) => value > 128)).toBe(expectedFrame);
+
+      const media = await probeMedia(output, FFPROBE);
+      const levels = await audioLevels(output, {
+        ffmpeg: FFMPEG,
+        sampleRate,
+        channels: 1,
+        fps: 1000,
+        offsetSeconds: (media.audios[0]?.startTime ?? NaN) - (media.videos[0]?.startTime ?? NaN),
+      });
+      const peak = levels.reduce((max, value) => Math.max(max, value), 0);
+      const onset = levels.findIndex((value) => value > peak / 2);
+      expect(Math.abs(onset - seconds(expectedFrame) * 1000)).toBeLessThanOrEqual(3);
+      // Silence fills the last interval; AAC may add up to one block of 1024 samples.
+      const missingAudio = seconds(count * keptPerPeriod) * 1000 - levels.length;
+      expect(missingAudio).toBeLessThanOrEqual(1);
+      expect(missingAudio).toBeGreaterThanOrEqual(-(1024 / sampleRate) * 1000 - 1);
+    },
+    60000,
+  );
+
   it('honors cancellation before starting work', async () => {
     const controller = new AbortController();
     controller.abort();
