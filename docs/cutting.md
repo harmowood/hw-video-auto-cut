@@ -37,7 +37,7 @@ Input must be SDR yuv420p with a constant frame rate; see [rendering.md](renderi
 node dist/cli/index.js work.mkv --mode motion --motion-threshold 0.02 --audio-threshold 0.04 --margin-before 0.5s --margin-after 0.5s --removed-speed 8
 ```
 
-- Only silent videos are supported: no audio track, or tracks that are all silent, as OBS writes for unused ones. Silent tracks are left out of the output, with a note. A source with any sound is refused before the analysis; changing the speed of sound is remaining #43 work. Tracks are checked in mono at 16 kHz and 16 bits, so sound that cancels out in mono or is fainter than that counts as silence.
+- Only silent videos are supported: no audio track, or tracks that are all silent, as OBS writes for unused ones. Silent tracks are left out of the output, with a note. A source with any sound is refused before the analysis; changing the speed of sound is remaining #43 work. Every sample of every track is checked; only sound fainter than one 16-bit step (about -90 dB) counts as silence.
 - Every Nth frame is shown and the frame rate stays the same. Parts shorter than N frames still show their first frame.
 - If nothing would be kept, the whole video is fast-forwarded instead of being refused.
 - `--dry-run` accepts the option too and reports the output times. It cannot be combined with `--report edl`.
@@ -83,7 +83,7 @@ node dist/cli/index.js ./recordings --recursive --motion-threshold 0.02 --audio-
 node dist/cli/index.js work.mkv --mode motion --motion-threshold 0.02 --audio-threshold 0.04 --margin-before 0.5s --margin-after 0.5s --removed-speed 8
 ```
 
-- 対応するのは無音の動画だけです。音声トラックがないもの、または全トラックが無音のもの(OBS で使っていないトラックなど)が対象です。無音のトラックは出力に入れず、その旨を表示します。少しでも音があれば、解析の前に拒否します。音声の速度変更は #43 の残作業です。音の有無は 16kHz・16ビットのモノラルで調べるため、モノラルにすると打ち消し合う音や、それより小さい音は無音とみなします。
+- 対応するのは無音の動画だけです。音声トラックがないもの、または全トラックが無音のもの(OBS で使っていないトラックなど)が対象です。無音のトラックは出力に入れず、その旨を表示します。少しでも音があれば、解析の前に拒否します。音声の速度変更は #43 の残作業です。音の有無は、全トラックの全サンプルで調べます。16ビットの最小の1段(約 -90dB)より小さい音だけを無音とみなします。
 - N フレームごとに1枚を表示し、フレームレートは変えません。N フレームより短い部分も、先頭の1枚は表示します。
 - 何も残らない場合は、拒否せずに動画全体を早送りします。
 - `--dry-run` でも使え、出力での時刻をレポートに出します。`--report edl` とは併用できません。

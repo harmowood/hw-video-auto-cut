@@ -11,7 +11,7 @@ The JSON report describes what was analyzed and which parts are kept or removed 
 - **Frames are authoritative.** Every `*_frame` value is an integer index of a *timebase frame* (ADR 0001: the analysis frame rate, normally the video's average frame rate).
 - **Intervals are half-open**: `[start_frame, end_frame)` includes `start_frame` and excludes `end_frame`. The length of an interval is `end_frame - start_frame`.
 - **Seconds are derived**: `*_seconds = frame × den / num`, rounded to 6 decimals (half away from zero). They are for reading; never feed them back into a calculation, and the rounding error is at most 0.5 µs per value.
-- `kept` and `removed` are in the time of the **source video**. `output_*` in each kept segment gives where that segment lies in the **output video** (kept segments are joined back to back, so output times start at 0 and are contiguous).
+- `kept` and `removed` are in the time of the **source video**. `output_*` in each kept segment gives where that segment lies in the **output video** (kept segments are joined back to back, so output times start at 0 and are contiguous). With `removed_speed`, the fast-forwarded `removed` segments lie between them and have `output_*` too.
 
 ### Fields
 
@@ -118,7 +118,7 @@ JSON レポートは、何を解析し、どの部分を残し、どの部分を
 - **正は、フレーム番号。** すべての `*_frame` は、*タイムベースのフレーム*(ADR 0001: 解析のフレームレート。通常は動画の平均フレームレート)の整数の番号。
 - **区間は半開**: `[start_frame, end_frame)` は、`start_frame` を含み、`end_frame` を含まない。区間の長さは `end_frame - start_frame`。
 - **秒は導出値**: `*_seconds = フレーム × den / num` を、小数 6 桁に丸めた値(0.5 は 0 から遠い側)。読むためのもので、計算には戻さない。丸めの誤差は、1 つの値につき最大 0.5 µs。
-- `kept` と `removed` は、**元の動画**の時刻。各 `kept` の `output_*` は、その区間が**出力の動画**のどこに入るか(残した区間は、隙間なくつなぐので、出力の時刻は 0 から連続する)。
+- `kept` と `removed` は、**元の動画**の時刻。各 `kept` の `output_*` は、その区間が**出力の動画**のどこに入るか(残した区間は、隙間なくつなぐので、出力の時刻は 0 から連続する)。`removed_speed` があれば、早送りにした `removed` の区間が間に入り、それらにも `output_*` が付く。
 
 ### フィールド
 

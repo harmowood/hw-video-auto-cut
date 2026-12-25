@@ -90,7 +90,7 @@ async function cutOne(
     throw new Error('Input changed before rendering');
   io.stderr(
     `Keeping ${String(report.summary.kept_frames)} of ${String(report.input.frames)} frames in ${String(report.kept.length)} parts${
-      removedSpeed === undefined
+      removedSpeed === undefined || report.removed.length === 0
         ? ''
         : `, the rest at ${String(removedSpeed)}x (${String(report.summary.output_frames)} frames in total)`
     }; encoding...\n`,

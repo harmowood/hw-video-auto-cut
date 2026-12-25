@@ -1,3 +1,4 @@
+import { measureAudioPeaks } from '../adapters/ffmpeg-audio-peaks.js';
 import { measureAudioTracks, type AudioTrackLevel } from '../adapters/ffmpeg-audio-tracks.js';
 import { probeMedia, type AudioStreamInfo, type MediaInfo } from '../adapters/ffprobe.js';
 
@@ -15,6 +16,15 @@ export interface AudioTrackDependencies {
   readonly probe?: (file: string, ffprobe: string) => Promise<MediaInfo>;
   readonly measure?: typeof measureAudioTracks;
 }
+
+export interface SilenceDependencies {
+  readonly signal?: AbortSignal;
+  readonly probe?: (file: string, ffprobe: string) => Promise<MediaInfo>;
+  readonly measurePeaks?: typeof measureAudioPeaks;
+}
+
+/** One 16-bit step; anything fainter counts as silence. */
+const AUDIBLE_DB = 20 * Math.log10(1 / 32768);
 
 /** A track title for the terminal: one short line without control or direction characters. */
 function displayTitle(title: string | undefined): string {
@@ -70,22 +80,22 @@ export function formatAudioTracks(
  */
 export async function requireSilentAudio(
   request: AudioTrackRequest,
-  dependencies: AudioTrackDependencies = {},
+  dependencies: SilenceDependencies = {},
 ): Promise<string[]> {
-  const { signal, probe = probeMedia, measure = measureAudioTracks } = dependencies;
-  const { audios, durationSeconds } = await probe(request.file, request.ffprobe);
+  const { signal, probe = probeMedia, measurePeaks = measureAudioPeaks } = dependencies;
+  const { audios } = await probe(request.file, request.ffprobe);
   signal?.throwIfAborted();
   if (audios.length === 0) return [];
-  const levels = await measure(request.file, audios, {
+  const peaks = await measurePeaks(request.file, audios.length, {
     ffmpeg: request.ffmpeg,
-    threshold: request.audioThreshold,
-    ...(durationSeconds === undefined ? {} : { durationSeconds }),
     ...(signal === undefined ? {} : { signal }),
   });
-  const audible = levels.filter((level) => level.peak > 0);
+  const audible = peaks.flatMap((peak, index) =>
+    peak >= AUDIBLE_DB ? [`${String(index)} (peak ${peak.toFixed(1)} dB)`] : [],
+  );
   if (audible.length > 0)
     throw new Error(
-      `--removed-speed does not support sound yet, and these audio tracks are not silent: ${audible.map(({ index, peak }) => `${String(index)} (peak ${decibels(peak)})`).join(', ')}`,
+      `--removed-speed does not support sound yet, and these audio tracks are not silent: ${audible.join(', ')}`,
     );
   return [
     `[silent-audio-omitted] All audio tracks (${String(audios.length)}) are silent; the fast-forwarded video has no audio track.`,

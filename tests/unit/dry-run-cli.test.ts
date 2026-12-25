@@ -151,6 +151,24 @@ describe('dry-run command output and status', () => {
     expect(stderr.mock.calls.some(([text]) => String(text).includes('all-removed'))).toBe(true);
   });
 
+  it('checks for sound instead of listing tracks when fast-forwarding', async () => {
+    const stderr = vi.fn();
+    const analyze = vi.fn();
+    const describeTracks = vi.fn();
+    const status = await runDryRunCli(
+      [...base, '--removed-speed', '8'],
+      '1',
+      { stdout: vi.fn(), stderr },
+      analyze,
+      describeTracks,
+      () => Promise.reject(new Error('not silent')),
+    );
+    expect(status).toBe(1);
+    expect(stderr).toHaveBeenCalledWith('not silent\n');
+    expect(analyze).not.toHaveBeenCalled();
+    expect(describeTracks).not.toHaveBeenCalled();
+  });
+
   it('emits video EDL instead of JSON when requested', async () => {
     const report = buildReport({
       tool: { name: 'test', version: '1' },

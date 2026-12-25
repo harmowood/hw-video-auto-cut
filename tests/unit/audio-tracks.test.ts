@@ -114,20 +114,22 @@ describe('silence check for fast-forward', () => {
     requireSilentAudio(request, {
       probe: () =>
         Promise.resolve({ durationSeconds: 1, videos: [], audios: peaks.map((_, i) => track(i)) }),
-      measure: () => Promise.resolve(peaks.map((peak, i) => level(i, peak, 0))),
+      measurePeaks: () => Promise.resolve(peaks),
     });
 
   it('accepts sources without sound and says that silent tracks are left out', async () => {
     expect(await check([])).toEqual([]);
-    expect(await check([0, 0])).toEqual([expect.stringContaining('All audio tracks (2)')]);
+    expect(await check([-Infinity, -120])).toEqual([
+      expect.stringContaining('All audio tracks (2)'),
+    ]);
   });
 
   it('refuses any sound, even below the threshold, and passes on failures', async () => {
-    await expect(check([0, 66])).rejects.toThrow('1 (peak -59.9 dB)');
+    await expect(check([-Infinity, -90])).rejects.toThrow('1 (peak -90.0 dB)');
     await expect(
       requireSilentAudio(request, {
         probe: () => Promise.resolve({ durationSeconds: 1, videos: [], audios: [track(0)] }),
-        measure: () => Promise.reject(new Error('decode failed')),
+        measurePeaks: () => Promise.reject(new Error('decode failed')),
       }),
     ).rejects.toThrow('decode failed');
   });
