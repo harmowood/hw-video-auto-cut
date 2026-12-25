@@ -25,7 +25,8 @@ describe('render graph', () => {
     expect(graph).toContain('[0:a:1]');
     expect(graph).toContain('adelay=24000S:all=1');
     expect(graph).toContain('apad,asplit=2');
-    expect(graph).toContain('[v0][a0][v1][a1]concat=n=2:v=1:a=1[vout][aout]');
+    expect(graph).toContain('[v0][v1]concat=n=2:v=1:a=0,settb=1/30,setpts=N[vout]');
+    expect(graph).toContain('[a0][a1]concat=n=2:v=0:a=1[aout]');
     expect(graph.match(/afade=t=in/g)).toHaveLength(1);
     expect(graph.match(/afade=t=out/g)).toHaveLength(1);
   });

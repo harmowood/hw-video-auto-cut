@@ -56,6 +56,15 @@ describe('FFmpeg dependency diagnosis', () => {
     },
   );
 
+  it('accepts the two-character filter flags of FFmpeg 9.1', async () => {
+    const capture = probe({
+      ...fixtures,
+      '-version': 'ffmpeg version 9.1 Copyright',
+      '-filters': (fixtures['-filters'] ?? '').replace(/^ ([T.][S.])[C.] /gm, ' $1 '),
+    });
+    expect((await diagnoseTool('ffmpeg', 'ffmpeg', capture)).problems).toEqual([]);
+  });
+
   it('reports exact feature names rather than accepting descriptions or lookalikes', async () => {
     const capture = probe({
       ...fixtures,

@@ -73,13 +73,13 @@ export function buildRenderGraph(
       parts.push(cut.graph);
     }
   });
-  const inputs = intervals
-    .map((_, i) => `[v${String(i)}]${audio === undefined ? '' : `[a${String(i)}]`}`)
-    .join('');
-  const videoClock = `,settb=${String(timebase.den)}/${String(timebase.num)},setpts=N`;
+  const labels = (name: string) => intervals.map((_, i) => `[${name}${String(i)}]`).join('');
+  // Join video and audio separately. A joint concat pads the shorter stream at every cut, so
+  // rounded video timestamps (1 ms in MKV) would delay the audio a little more with each one.
   parts.push(
-    `${inputs}concat=n=${String(n)}:v=1:a=${audio === undefined ? '0' : '1'}${audio === undefined ? videoClock : ''}[vout]${audio === undefined ? '' : '[aout]'}`,
+    `${labels('v')}concat=n=${String(n)}:v=1:a=0,settb=${String(timebase.den)}/${String(timebase.num)},setpts=N[vout]`,
   );
+  if (audio !== undefined) parts.push(`${labels('a')}concat=n=${String(n)}:v=0:a=1[aout]`);
   return {
     graph: parts.join(';'),
     keptFrames: intervals.reduce((sum, v) => sum + v.end - v.start, 0),

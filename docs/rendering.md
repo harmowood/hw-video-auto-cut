@@ -16,6 +16,8 @@ Tests use generated media for AV cuts, no audio, selected audio, delayed audio s
 
 A recording may lack a few frames as long as the others sit on the timebase grid: up to three, or 1% of its length if that is more. OBS files often lack one or two just before the last frame. The previous frame is shown in their place, so frame numbers and audio stay aligned, and `filledFrames` reports how many were missing. Larger gaps are treated as VFR and refused.
 
+Kept video and audio segments are joined separately, and joined video frames are renumbered on the timebase. MKV stores timestamps in whole milliseconds; joining both together padded the audio at every cut, and enough cuts made the output fail validation. Tests cut a generated MKV 140 times at 30 fps/48 kHz and 30000/1001 fps/44.1 kHz and require the sound in the last segment to stay within 2 ms.
+
 ## 日本語
 
 Refs #7。`src/render/render.ts` の `renderVideo(input, output, kept, options)` は、H.264/yuv420p 映像と AAC 音声の MP4 を生成します。検出結果の有理数タイムベース・映像の総フレーム数・半開の保持区間を渡します。出力先の親フォルダーは既存である必要があります。CLI では[カットのコマンド](cutting.md)から使います。
@@ -31,6 +33,8 @@ Refs #7。`src/render/render.ts` の `renderVideo(input, output, kept, options)`
 生成素材で、映像・音声のカット、音声なし、音声選択、遅延音声の同期、全保持・全除外、既存出力保護、同時公開、エンコーダー起動失敗、エンコード中の中断、HDR/VFR 拒否、NTSC・ピクセル比の維持を検証します。長尺・4K・実機検証(#16)、追加音声トラック、音声時刻の不連続、メタデータ・字幕・添付、レポート保存、空き容量の事前確認、利用者向けエラー分類は残作業です。既存 CI は Windows/Linux 対象で、macOS CI は無効です。
 
 他のフレームがタイムベースの位置にそろっていれば、少数のフレームが抜けた録画も受け付けます(3フレームまで。長さの1%がそれより多ければ、1%まで)。OBS のファイルは、最後のフレームの直前が1〜2枚抜けていることがよくあります。抜けた位置には直前のフレームを表示し、フレーム番号と音声のずれを防ぎます。抜けた数は `filledFrames` で返します。それより多い場合は VFR として拒否します。
+
+保持区間の映像と音声は別々に連結し、連結後の映像フレームはタイムベースに沿って番号を振り直します。MKV は時刻をミリ秒単位で保存するため、映像と音声をまとめて連結するとカットごとに音声へ無音が足され、カットが多いと出力の検証に失敗していました。テストでは、生成した MKV を 30fps・48kHz と 30000/1001fps・44.1kHz でそれぞれ140か所カットし、最後の区間の音のずれが 2ms 以内であることを確認します。
 
 ## Fast-forward / 早送り
 

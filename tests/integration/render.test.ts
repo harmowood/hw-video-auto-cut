@@ -436,6 +436,73 @@ describe('safe video rendering', () => {
     expect(result.keptFrames).toBe(count * 2);
   }, 60000);
 
+  it.each([
+    { name: '30 fps, 48 kHz', num: 30, den: 1, sampleRate: 48000 },
+    { name: '30000/1001 fps, 44.1 kHz', num: 30000, den: 1001, sampleRate: 44100 },
+  ])(
+    'keeps audio in sync over many cuts in an MKV with rounded timestamps ($name)',
+    async ({ num, den, sampleRate }) => {
+      const count = 140;
+      const period = 37;
+      const keptPerPeriod = 26;
+      const totalFrames = count * period;
+      const seconds = (frame: number) => (frame * den) / num;
+      // The only sound is a tone inside the last kept interval, where any drift has piled up.
+      const toneStart = (count - 1) * period + 10;
+      const source = file(`mkv-sync-${String(sampleRate)}.mkv`);
+      const output = file(`mkv-sync-${String(sampleRate)}.mp4`);
+      await run(FFMPEG, [
+        '-v',
+        'error',
+        '-f',
+        'lavfi',
+        '-i',
+        `color=s=16x16:r=${String(num)}/${String(den)}`,
+        '-f',
+        'lavfi',
+        '-i',
+        `sine=f=1000:r=${String(sampleRate)}:d=${String(seconds(totalFrames))},volume=enable='lt(t,${String(seconds(toneStart))})':volume=0`,
+        '-frames:v',
+        String(totalFrames),
+        '-c:v',
+        'libx264',
+        '-preset',
+        'ultrafast',
+        '-pix_fmt',
+        'yuv420p',
+        '-c:a',
+        'pcm_s16le',
+        source,
+      ]);
+      const intervals = Array.from({ length: count }, (_, index) => ({
+        start: index * period,
+        end: index * period + keptPerPeriod,
+      }));
+      const result = await renderVideo(source, output, intervals, {
+        ...options,
+        timebase: { num, den },
+        totalFrames,
+        fadeSeconds: 0,
+      });
+      expect(result.outputFrames).toBe(count * keptPerPeriod);
+      const onset = async (path: string) => {
+        const levels = await audioLevels(path, {
+          ffmpeg: FFMPEG,
+          sampleRate,
+          channels: 1,
+          fps: 1000,
+        });
+        const peak = levels.reduce((max, value) => Math.max(max, value), 0);
+        return levels.findIndex((value) => value > peak / 2);
+      };
+      // Compare in milliseconds with the source, because `volume` switches on block boundaries.
+      const removedBefore = seconds((count - 1) * (period - keptPerPeriod)) * 1000;
+      const drift = (await onset(output)) - ((await onset(source)) - removedBefore);
+      expect(Math.abs(drift)).toBeLessThanOrEqual(2);
+    },
+    60000,
+  );
+
   it('honors cancellation before starting work', async () => {
     const controller = new AbortController();
     controller.abort();
