@@ -8,7 +8,11 @@ import { buildReport } from '../../src/report/report.js';
 import type { Interval } from '../../src/core/intervals.js';
 
 const thresholds = ['--motion-threshold', '0.02', '--audio-threshold', '4%'];
-const reportFor = (path: string, kept: Interval[] = [{ start: 10, end: 40 }]) =>
+const reportFor = (
+  path: string,
+  kept: Interval[] = [{ start: 10, end: 40 }],
+  removedSpeed?: number,
+) =>
   buildReport({
     tool: { name: 'test', version: '1' },
     path,
@@ -17,6 +21,7 @@ const reportFor = (path: string, kept: Interval[] = [{ start: 10, end: 40 }]) =>
     mode: { requested: 'auto', used: 'combined' },
     settings: {},
     kept,
+    ...(removedSpeed === undefined ? {} : { removedSpeed }),
   });
 describe('cut arguments', () => {
   it('separates the options of cutting and dry-run', () => {
@@ -58,11 +63,13 @@ describe('cut command', () => {
     };
   });
   const describeTracks = vi.fn(() => Promise.resolve<string[]>([]));
+  const checkSilence = vi.fn(() => Promise.resolve<string[]>([]));
   const run = (args: string[], signal?: AbortSignal) =>
     runCutCli([...args, ...thresholds], '1', io, {
       analyze,
       render,
       describeTracks,
+      checkSilence,
       ...(signal === undefined ? {} : { signal }),
     });
 
@@ -119,6 +126,26 @@ describe('cut command', () => {
     expect(await run([join(directory, 'a.mp4')])).toBe(1);
     expect(render).not.toHaveBeenCalled();
     expect(await readdir(directory)).toEqual(['a.mp4', 'b.mkv']);
+  });
+
+  it('fast-forwards removed parts, even when nothing is kept', async () => {
+    analyze.mockResolvedValueOnce(reportFor('a.mp4', [], 8));
+    expect(await run([join(directory, 'a.mp4'), '--removed-speed', '8'])).toBe(0);
+    expect(render).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      expect.anything(),
+      [],
+      expect.objectContaining({ removedSpeed: 8, dropAudio: true }),
+    );
+    expect(err.join('')).toContain('the rest at 8x (8 frames in total)');
+    expect(describeTracks).not.toHaveBeenCalled();
+  });
+
+  it('refuses to fast-forward a video with sound before the analysis', async () => {
+    checkSilence.mockRejectedValueOnce(new Error('not silent'));
+    expect(await run([join(directory, 'a.mp4'), '--removed-speed', '8'])).toBe(1);
+    expect(err.join('')).toContain('not silent');
+    expect(analyze).not.toHaveBeenCalled();
   });
 
   it('describes the audio tracks before the analysis', async () => {

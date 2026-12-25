@@ -29,7 +29,22 @@ node dist/cli/index.js ./recordings --recursive --motion-threshold 0.02 --audio-
 
 Input must be SDR yuv420p with a constant frame rate; see [rendering.md](rendering.md). A few missing frames, common at the end of OBS recordings, are filled with the previous frame and reported. A variable-frame-rate source is refused only after its analysis has finished. If nothing would be kept, no video is written and the video counts as a failure; if everything would be kept, the whole video is re-encoded and a warning is shown.
 
-Hardware encoding and fast-forward exist only in the rendering API. Progress percentage, a free-space check and cutting from an edited report (#42) are not implemented. Tests use short generated clips. One 46-minute 30 fps gameplay recording was cut at 423 points on Windows with FFmpeg 9.1, with sound within 1 ms; other long recordings are not validated yet (#16).
+### Fast-forward instead of cutting
+
+`--removed-speed 8` keeps the removed parts and plays them 8 times faster (any integer from 2 to 64), so the flow of a silent work recording stays visible (#43):
+
+```sh
+node dist/cli/index.js work.mkv --mode motion --motion-threshold 0.02 --audio-threshold 0.04 --margin-before 0.5s --margin-after 0.5s --removed-speed 8
+```
+
+- Only silent videos are supported: no audio track, or tracks that are all silent, as OBS writes for unused ones. Silent tracks are left out of the output, with a note. A source with any sound is refused before the analysis; changing the speed of sound is remaining #43 work. Tracks are checked in mono at 16 kHz and 16 bits, so sound that cancels out in mono or is fainter than that counts as silence.
+- Every Nth frame is shown and the frame rate stays the same. Parts shorter than N frames still show their first frame.
+- If nothing would be kept, the whole video is fast-forwarded instead of being refused.
+- `--dry-run` accepts the option too and reports the output times. It cannot be combined with `--report edl`.
+
+### Limits
+
+Hardware encoding exists only in the rendering API. Progress percentage, a free-space check and cutting from an edited report (#42) are not implemented. Tests use short generated clips. One 46-minute 30 fps gameplay recording was cut at 423 points on Windows with FFmpeg 9.1, with sound within 1 ms; other long recordings are not validated yet (#16).
 
 ## 日本語
 
@@ -60,4 +75,19 @@ node dist/cli/index.js ./recordings --recursive --motion-threshold 0.02 --audio-
 
 入力は、固定フレームレートの SDR yuv420p だけです([rendering.md](rendering.md) 参照)。OBS の録画の末尾によくある少数のフレーム抜けは、直前のフレームで埋めて、その数を表示します。可変フレームレートの動画を拒否するのは、解析が終わった後です。何も残らない場合は動画を書かずに失敗とし、すべて残る場合は警告を出して全体を再エンコードします。
 
-ハードウェアエンコードと早送りは、書き出し API だけの機能です。進捗率の表示、空き容量の確認、編集したレポートからの書き出し(#42)は未実装です。テストは短い生成素材で行います。実際の録画では、46分・30fpsのゲーム録画1本を Windows・FFmpeg 9.1 で423か所カットし、音のずれが 1ms 以内であることを確認しました。ほかの長い録画は未検証です(#16)。
+### カットの代わりに早送りする
+
+`--removed-speed 8` を付けると、除外する部分を消さずに8倍速で残します(2〜64の整数)。無音の作業録画で、作業の流れを残したまま短くできます(#43)。
+
+```sh
+node dist/cli/index.js work.mkv --mode motion --motion-threshold 0.02 --audio-threshold 0.04 --margin-before 0.5s --margin-after 0.5s --removed-speed 8
+```
+
+- 対応するのは無音の動画だけです。音声トラックがないもの、または全トラックが無音のもの(OBS で使っていないトラックなど)が対象です。無音のトラックは出力に入れず、その旨を表示します。少しでも音があれば、解析の前に拒否します。音声の速度変更は #43 の残作業です。音の有無は 16kHz・16ビットのモノラルで調べるため、モノラルにすると打ち消し合う音や、それより小さい音は無音とみなします。
+- N フレームごとに1枚を表示し、フレームレートは変えません。N フレームより短い部分も、先頭の1枚は表示します。
+- 何も残らない場合は、拒否せずに動画全体を早送りします。
+- `--dry-run` でも使え、出力での時刻をレポートに出します。`--report edl` とは併用できません。
+
+### 制限
+
+ハードウェアエンコードは、書き出し API だけの機能です。進捗率の表示、空き容量の確認、編集したレポートからの書き出し(#42)は未実装です。テストは短い生成素材で行います。実際の録画では、46分・30fpsのゲーム録画1本を Windows・FFmpeg 9.1 で423か所カットし、音のずれが 1ms 以内であることを確認しました。ほかの長い録画は未検証です(#16)。

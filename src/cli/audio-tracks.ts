@@ -65,6 +65,34 @@ export function formatAudioTracks(
 }
 
 /**
+ * Fast-forward cannot change the speed of sound yet, so allow only sources whose audio tracks are
+ * all silent (OBS writes such tracks) and say that they are left out. Checked before the analysis.
+ */
+export async function requireSilentAudio(
+  request: AudioTrackRequest,
+  dependencies: AudioTrackDependencies = {},
+): Promise<string[]> {
+  const { signal, probe = probeMedia, measure = measureAudioTracks } = dependencies;
+  const { audios, durationSeconds } = await probe(request.file, request.ffprobe);
+  signal?.throwIfAborted();
+  if (audios.length === 0) return [];
+  const levels = await measure(request.file, audios, {
+    ffmpeg: request.ffmpeg,
+    threshold: request.audioThreshold,
+    ...(durationSeconds === undefined ? {} : { durationSeconds }),
+    ...(signal === undefined ? {} : { signal }),
+  });
+  const audible = levels.filter((level) => level.peak > 0);
+  if (audible.length > 0)
+    throw new Error(
+      `--removed-speed does not support sound yet, and these audio tracks are not silent: ${audible.map(({ index, peak }) => `${String(index)} (peak ${decibels(peak)})`).join(', ')}`,
+    );
+  return [
+    `[silent-audio-omitted] All audio tracks (${String(audios.length)}) are silent; the fast-forwarded video has no audio track.`,
+  ];
+}
+
+/**
  * Describe the audio tracks before a long analysis, so a wrong choice is noticed early. This is
  * only advice: when probing or measuring fails, the analysis itself reports the real problem.
  */

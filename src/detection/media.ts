@@ -53,7 +53,7 @@ export async function detectMedia(file: string, options: MediaDetectionOptions) 
     options.cache?.enabled === false
       ? ''
       : await runCapture(options.ffmpeg ?? 'ffmpeg', ['-version']);
-  const params = { algorithm: 1, decoder, executable: options.ffmpeg ?? 'ffmpeg', timebase };
+  const params = { algorithm: 2, decoder, executable: options.ffmpeg ?? 'ffmpeg', timebase };
   const analyzeMotion = () =>
     cachedLevels(
       {

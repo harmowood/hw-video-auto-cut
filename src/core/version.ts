@@ -23,6 +23,7 @@ export function helpText(version: string): string {
     '  --mode motion|audio|combined|auto (default auto); --report json|html|edl (stdout); --drop-frame (29.97/59.94 EDL only)',
     '  --report-file <file> (write the report as UTF-8 to a new file instead of stdout)',
     '  --margin-before/--margin-after/--min-cut/--min-clip <seconds|ms|f>',
+    '  --removed-speed <2-64> (fast-forward removed parts instead of cutting; silent videos only)',
     '  --audio-stream <index>; --region <x,y,w,h fractions>; --width <pixels>; --blur <sigma>',
     '  --keep <start-end>; --cut <start-end> (repeatable; seconds, clocks or frames)',
     '  --audio-highpass <Hz>; --audio-lowpass <Hz> (analysis only, optional)',

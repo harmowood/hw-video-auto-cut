@@ -38,6 +38,8 @@ export interface ReportInput {
   /** The kept intervals in source frames: sorted, non-overlapping, inside `[0, totalFrames)`. */
   readonly kept: readonly Interval[];
   readonly warnings?: readonly ReportWarning[];
+  /** Fast-forward the removed intervals at this integer speed instead of cutting them. */
+  readonly removedSpeed?: number;
 }
 
 export interface TimeRange {
@@ -47,12 +49,23 @@ export interface TimeRange {
   readonly end_seconds: number;
 }
 
-export interface KeptSegment extends TimeRange {
-  /** Where this segment starts and ends in the output video. */
+/** Where a segment starts and ends in the output video. */
+export interface OutputRange {
   readonly output_start_frame: number;
   readonly output_end_frame: number;
   readonly output_start_seconds: number;
   readonly output_end_seconds: number;
+}
+
+export type KeptSegment = TimeRange & OutputRange;
+/** The output range is present only when removed segments are fast-forwarded. */
+export type RemovedSegment = TimeRange & Partial<OutputRange>;
+
+/** Part of the source and its place in the output; every `frameStep`-th frame is shown. */
+export interface SpeedSegment {
+  readonly source: Interval;
+  readonly output: Interval;
+  readonly frameStep: number;
 }
 
 export interface Report {
@@ -67,6 +80,8 @@ export interface Report {
   readonly mode: { readonly requested: string; readonly used: string };
   readonly settings: Readonly<Record<string, SettingValue>>;
   readonly status: ReportStatus;
+  /** Speed of the removed segments; absent when they are cut. */
+  readonly removed_speed?: number;
   readonly summary: {
     readonly kept_frames: number;
     readonly removed_frames: number;
@@ -76,9 +91,12 @@ export interface Report {
     readonly kept_ratio: number;
     readonly kept_segments: number;
     readonly removed_segments: number;
+    /** Length of the output; present only with `removed_speed`. */
+    readonly output_frames?: number;
+    readonly output_seconds?: number;
   };
   readonly kept: readonly KeptSegment[];
-  readonly removed: readonly TimeRange[];
+  readonly removed: readonly RemovedSegment[];
   readonly warnings: readonly ReportWarning[];
 }
 
@@ -123,6 +141,37 @@ export function complement(kept: readonly Interval[], totalFrames: number): Inte
   return removed;
 }
 
+/** Every part of the source in order: kept at full speed, the rest at `speed`. */
+export function speedSegments(
+  kept: readonly Interval[],
+  totalFrames: number,
+  speed: number,
+): SpeedSegment[] {
+  if (!Number.isSafeInteger(speed) || speed < 2 || speed > 64)
+    throw new Error('Fast-forward speed must be an integer from 2 to 64');
+  validateIntervals(kept, totalFrames);
+  let cursor = 0;
+  return [
+    ...kept.map((source) => ({ source, frameStep: 1 })),
+    ...complement(kept, totalFrames).map((source) => ({ source, frameStep: speed })),
+  ]
+    .sort((a, b) => a.source.start - b.source.start)
+    .map(({ source, frameStep }) => {
+      const start = cursor;
+      cursor += Math.ceil((source.end - source.start) / frameStep);
+      return { source, frameStep, output: { start, end: cursor } };
+    });
+}
+
+function outputRange(interval: Interval, timebase: Rational): OutputRange {
+  return {
+    output_start_frame: interval.start,
+    output_end_frame: interval.end,
+    output_start_seconds: framesToSeconds(interval.start, timebase),
+    output_end_seconds: framesToSeconds(interval.end, timebase),
+  };
+}
+
 function range(interval: Interval, timebase: Rational): TimeRange {
   return {
     start_frame: interval.start,
@@ -134,7 +183,8 @@ function range(interval: Interval, timebase: Rational): TimeRange {
 
 /**
  * Build the report. Whole-input outcomes are flagged instead of hidden: nothing kept gives
- * `all_removed` and the warning `all-removed` (no video is written); everything kept gives
+ * `all_removed` and the warning `all-removed` (no video is written, unless `removedSpeed` turns it
+ * into one long fast-forward); everything kept gives
  * `all_kept`. Warnings passed in are kept first, in the given order.
  */
 export function buildReport(input: ReportInput): Report {
@@ -147,21 +197,29 @@ export function buildReport(input: ReportInput): Report {
   if (!(timebase.num > 0 && timebase.den > 0)) throw new Error('The timebase must be positive');
   validateIntervals(input.kept, totalFrames);
 
-  let outputCursor = 0;
-  const kept: KeptSegment[] = input.kept.map((interval) => {
-    const length = interval.end - interval.start;
-    const segment: KeptSegment = {
+  const { removedSpeed } = input;
+  const segments =
+    removedSpeed === undefined
+      ? undefined
+      : speedSegments(input.kept, totalFrames, removedSpeed).map((segment) => ({
+          fast: segment.frameStep !== 1,
+          times: { ...range(segment.source, timebase), ...outputRange(segment.output, timebase) },
+        }));
+  let keptFrames = 0;
+  const joined = input.kept.map((interval) => {
+    const start = keptFrames;
+    keptFrames += interval.end - interval.start;
+    return {
       ...range(interval, timebase),
-      output_start_frame: outputCursor,
-      output_end_frame: outputCursor + length,
-      output_start_seconds: framesToSeconds(outputCursor, timebase),
-      output_end_seconds: framesToSeconds(outputCursor + length, timebase),
+      ...outputRange({ start, end: keptFrames }, timebase),
     };
-    outputCursor += length;
-    return segment;
   });
-  const removedIntervals = complement(input.kept, totalFrames);
-  const keptFrames = outputCursor;
+  const kept: KeptSegment[] =
+    segments?.filter(({ fast }) => !fast).map(({ times }) => times) ?? joined;
+  const removed: RemovedSegment[] =
+    segments?.filter(({ fast }) => fast).map(({ times }) => times) ??
+    complement(input.kept, totalFrames).map((interval) => range(interval, timebase));
+  const outputFrames = segments?.at(-1)?.times.output_end_frame ?? 0;
   const removedFrames = totalFrames - keptFrames;
 
   const status: ReportStatus =
@@ -175,12 +233,17 @@ export function buildReport(input: ReportInput): Report {
     warnings.push({
       code: 'all-removed',
       message:
-        'Every frame was removed; no video is written. Lower the threshold or check the input.',
+        removedSpeed === undefined
+          ? 'Every frame was removed; no video is written. Lower the threshold or check the input.'
+          : 'No part is kept at normal speed; the whole video is fast-forwarded.',
     });
   } else if (status === 'all_kept') {
     warnings.push({
       code: 'all-kept',
-      message: 'Every frame was kept; nothing would be cut.',
+      message:
+        removedSpeed === undefined
+          ? 'Every frame was kept; nothing would be cut.'
+          : 'Every frame was kept; nothing would be fast-forwarded.',
     });
   }
 
@@ -197,6 +260,7 @@ export function buildReport(input: ReportInput): Report {
     mode: { requested: input.mode.requested, used: input.mode.used },
     settings: { ...input.settings },
     status,
+    ...(removedSpeed === undefined ? {} : { removed_speed: removedSpeed }),
     summary: {
       kept_frames: keptFrames,
       removed_frames: removedFrames,
@@ -207,10 +271,16 @@ export function buildReport(input: ReportInput): Report {
           ? 0
           : roundHalfAwayFromZero((keptFrames / totalFrames) * ratioFactor) / ratioFactor,
       kept_segments: kept.length,
-      removed_segments: removedIntervals.length,
+      removed_segments: removed.length,
+      ...(removedSpeed === undefined
+        ? {}
+        : {
+            output_frames: outputFrames,
+            output_seconds: framesToSeconds(outputFrames, timebase),
+          }),
     },
     kept,
-    removed: removedIntervals.map((interval) => range(interval, timebase)),
+    removed,
     warnings,
   };
 }

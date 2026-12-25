@@ -63,6 +63,9 @@ export async function motionLevels(file: string, options: MotionOptions): Promis
     '-v',
     'info',
     '-nostats',
+    // Without this, FFmpeg shifts times when another stream starts first (AAC in MKV can start 21 ms
+    // before the video), which moved every decision by one frame.
+    '-copyts',
     '-i',
     file,
     '-map',

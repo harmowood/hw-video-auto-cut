@@ -96,6 +96,16 @@ describe('dry-run arguments', () => {
     expect(() => parseDryRunArguments([...base, '--drop-frame'])).toThrow(UsageError);
   });
 
+  it('parses the fast-forward speed and rejects bad values and EDL', () => {
+    expect(parseDryRunArguments(base).removedSpeed).toBeUndefined();
+    expect(parseDryRunArguments([...base, '--removed-speed', '8']).removedSpeed).toBe(8);
+    for (const value of ['1', '65', '2.5', '8x', ''])
+      expect(() => parseDryRunArguments([...base, '--removed-speed', value])).toThrow(UsageError);
+    expect(() =>
+      parseDryRunArguments([...base, '--removed-speed', '8', '--report', 'edl']),
+    ).toThrow(/--report edl/);
+  });
+
   it('parses optional audio cutoffs and rejects malformed/reversed bands', () => {
     expect(
       parseDryRunArguments([...base, '--audio-highpass', '300', '--audio-lowpass', '3000']),

@@ -23,13 +23,14 @@ The JSON report describes what was analyzed and which parts are kept or removed 
 | `timebase` | `num` / `den` (exact rational) and `fps` (the same as a float, for reading) |
 | `mode` | `requested` (for example `auto`) and `used` (what was actually applied, for example `combined`) |
 | `settings` | The resolved settings as `name: value`: thresholds, margins and minimum durations in frames, region, and so on. Values are strings, numbers, booleans, or `null` |
-| `status` | `ok`; `all_kept` (nothing would be cut); `all_removed` (nothing is kept, so no video is written) |
-| `summary` | `kept_frames`, `removed_frames`, `kept_seconds`, `removed_seconds`, `kept_ratio` (0..1), `kept_segments`, `removed_segments` |
+| `status` | `ok`; `all_kept` (nothing would be cut); `all_removed` (nothing is kept, so no video is written unless `removed_speed` is present) |
+| `removed_speed` | Only with `--removed-speed`: the removed segments are shown at this speed instead of being cut |
+| `summary` | `kept_frames`, `removed_frames`, `kept_seconds`, `removed_seconds`, `kept_ratio` (0..1), `kept_segments`, `removed_segments`; with `removed_speed` also `output_frames`, `output_seconds` |
 | `kept` | The kept segments: source `start_frame`/`end_frame` (+ seconds) and the output `output_start_frame`/`output_end_frame` (+ seconds) |
-| `removed` | The removed segments: source `start_frame`/`end_frame` (+ seconds) |
+| `removed` | The removed segments: source `start_frame`/`end_frame` (+ seconds); with `removed_speed` also the `output_*` fields |
 | `warnings` | Objects with a stable machine-readable `code` and a human-readable `message`. Defined here: `all-removed`, `all-kept`. Others, such as a missing audio track, are added with the detection modes (Issue #5) |
 
-Invariants: `kept_frames + removed_frames = input.frames`; every frame belongs to exactly one segment of `kept` or `removed`; segments are sorted and do not touch (adjacent segments of the same kind are merged); the last kept segment's `output_end_frame` equals `kept_frames`.
+Invariants: `kept_frames + removed_frames = input.frames`; every frame belongs to exactly one segment of `kept` or `removed`; segments are sorted and do not touch (adjacent segments of the same kind are merged); without `removed_speed`, the last kept segment's `output_end_frame` equals `kept_frames`; with it, the output ranges of `kept` and `removed` together cover `[0, output_frames)`, and a removed segment of n frames takes `ceil(n / removed_speed)` output frames.
 
 ### Example
 
@@ -129,13 +130,14 @@ JSON レポートは、何を解析し、どの部分を残し、どの部分を
 | `timebase` | `num` / `den`(正確な有理数)と、読むための `fps`(浮動小数) |
 | `mode` | `requested`(たとえば `auto`)と `used`(実際に使ったもの。たとえば `combined`) |
 | `settings` | 解決後の設定を `名前: 値` で。閾値、フレーム単位の余白・最小区間、領域など。値は、文字列・数値・真偽値・`null` |
-| `status` | `ok`、`all_kept`(何も切らない)、`all_removed`(何も残らないので、動画は書かない) |
-| `summary` | `kept_frames`、`removed_frames`、`kept_seconds`、`removed_seconds`、`kept_ratio`(0〜1)、`kept_segments`、`removed_segments` |
+| `status` | `ok`、`all_kept`(何も切らない)、`all_removed`(何も残らない。`removed_speed` がなければ、動画は書かない) |
+| `removed_speed` | `--removed-speed` の指定時だけ: 除外する区間を、カットせずにこの倍率で見せる |
+| `summary` | `kept_frames`、`removed_frames`、`kept_seconds`、`removed_seconds`、`kept_ratio`(0〜1)、`kept_segments`、`removed_segments`。`removed_speed` があれば `output_frames`、`output_seconds` も |
 | `kept` | 残す区間: 元の `start_frame`/`end_frame`(+ 秒)と、出力での `output_start_frame`/`output_end_frame`(+ 秒) |
-| `removed` | 除外する区間: 元の `start_frame`/`end_frame`(+ 秒) |
+| `removed` | 除外する区間: 元の `start_frame`/`end_frame`(+ 秒)。`removed_speed` があれば `output_*` も |
 | `warnings` | 機械可読で安定した `code` と、人が読む `message` のオブジェクト。ここで定義: `all-removed`、`all-kept`。音声トラックがない場合などは、検出モード(Issue #5)と一緒に追加する |
 
-不変条件: `kept_frames + removed_frames = input.frames`。すべてのフレームは、`kept` か `removed` のちょうど 1 つの区間に属する。区間は昇順で、接しない(隣り合う同じ種類の区間は結合する)。最後の残す区間の `output_end_frame` は、`kept_frames` に等しい。
+不変条件: `kept_frames + removed_frames = input.frames`。すべてのフレームは、`kept` か `removed` のちょうど 1 つの区間に属する。区間は昇順で、接しない(隣り合う同じ種類の区間は結合する)。`removed_speed` がなければ、最後の残す区間の `output_end_frame` は `kept_frames` に等しい。あれば、`kept` と `removed` の出力の区間を合わせると `[0, output_frames)` を満たし、n フレームの除外区間は出力で `ceil(n / removed_speed)` フレームになる。
 
 ### 例
 

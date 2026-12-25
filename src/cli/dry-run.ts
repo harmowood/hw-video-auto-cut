@@ -8,7 +8,7 @@ import {
 import { maskToIntervals } from '../core/intervals.js';
 import { captureBoundaryImages } from '../adapters/ffmpeg-thumbnails.js';
 import { reportToHtml } from '../report/html.js';
-import { describeAudioTracks } from './audio-tracks.js';
+import { describeAudioTracks, requireSilentAudio } from './audio-tracks.js';
 import { dryRunDefaults, readDryRunConfig, type DryRunDefaults } from './dry-run-config.js';
 import { lstat, open, rm, stat } from 'node:fs/promises';
 import { dirname, extname, resolve } from 'node:path';
@@ -51,6 +51,8 @@ export interface DryRunRequest {
   readonly audioHighpassHz?: number;
   readonly audioLowpassHz?: number;
   readonly parallelAnalysis?: boolean;
+  /** Fast-forward removed parts at this speed instead of cutting them. */
+  readonly removedSpeed?: number;
 }
 
 /** Options shared by dry-run and cutting; each command rejects those of the other. */
@@ -76,6 +78,7 @@ export function parseCommandOptions(args: string[]) {
       'margin-after': { type: 'string' },
       'min-cut': { type: 'string' },
       'min-clip': { type: 'string' },
+      'removed-speed': { type: 'string' },
       'audio-stream': { type: 'string' },
       'audio-highpass': { type: 'string' },
       'audio-lowpass': { type: 'string' },
@@ -142,6 +145,8 @@ export function parseAnalysisArguments(
       throw new Error('Supported report formats are json, html and edl');
     if (values['drop-frame'] && values.report !== 'edl')
       throw new Error('--drop-frame requires --report edl');
+    if (values['removed-speed'] !== undefined && values.report === 'edl')
+      throw new Error('--removed-speed cannot be used with --report edl');
     const mode = values.mode ?? 'auto';
     if (!['motion', 'audio', 'combined', 'auto'].includes(mode))
       throw new Error('Invalid detection mode');
@@ -162,6 +167,10 @@ export function parseAnalysisArguments(
         throw new Error('Invalid integer option');
       return value;
     };
+    const removedSpeed =
+      values['removed-speed'] === undefined ? undefined : integer(values['removed-speed'], 2);
+    if (removedSpeed !== undefined && removedSpeed > 64)
+      throw new Error('--removed-speed must be an integer from 2 to 64');
     let region: Region | undefined;
     if (values.region !== undefined) {
       const parts = values.region.split(',');
@@ -221,6 +230,7 @@ export function parseAnalysisArguments(
       dropFrame: values['drop-frame'] ?? false,
       ...(values['report-file'] === undefined ? {} : { reportFile: values['report-file'] }),
       parallelAnalysis: values['parallel-analysis'] ?? false,
+      ...(removedSpeed === undefined ? {} : { removedSpeed }),
     };
   } catch (error) {
     throw new UsageError(error instanceof Error ? error.message : String(error));
@@ -304,6 +314,7 @@ export async function analyzeDryRun(request: DryRunRequest, version: string): Pr
     mode: { requested: result.requestedMode, used: result.effectiveMode },
     settings,
     kept: maskToIntervals(manualMask),
+    ...(request.removedSpeed === undefined ? {} : { removedSpeed: request.removedSpeed }),
     warnings: [
       ...result.warnings,
       ...(keep.length + cut.length === 0
@@ -357,6 +368,7 @@ export async function runDryRunCli(
   io: DryRunIO,
   analyze: typeof analyzeDryRun = analyzeDryRun,
   describeTracks: typeof describeAudioTracks = describeAudioTracks,
+  checkSilence: typeof requireSilentAudio = requireSilentAudio,
 ): Promise<number> {
   try {
     if (args.some((arg) => arg === '--help' || arg === '-h')) {
@@ -374,7 +386,10 @@ export async function runDryRunCli(
     const request = await withConfig(args, parseDryRunArguments);
     const reportFile = request.reportFile === undefined ? undefined : resolve(request.reportFile);
     if (reportFile !== undefined) await assertReportFileAvailable(reportFile);
-    for (const line of await describeTracks(request)) io.stderr(`${line}\n`);
+    const audioLines = await (request.removedSpeed === undefined
+      ? describeTracks(request)
+      : checkSilence(request));
+    for (const line of audioLines) io.stderr(`${line}\n`);
     const report = await analyze(request, version);
     io.stderr(`Mode: ${report.mode.requested} -> ${report.mode.used}\n`);
     for (const warning of report.warnings) io.stderr(`[${warning.code}] ${warning.message}\n`);
