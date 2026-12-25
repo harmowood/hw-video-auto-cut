@@ -135,11 +135,16 @@ export async function probeVideoTiming(
   startSeconds: number,
   ffprobe = 'ffprobe',
 ): Promise<VideoTiming> {
-  const { dev, ino, size, mtimeNs } = await stat(file, { bigint: true });
-  const key = [resolvePath(file), dev, ino, size, mtimeNs, fps, startSeconds, ffprobe].join('\0');
+  const currentKey = async (): Promise<string> => {
+    const { dev, ino, size, mtimeNs, ctimeNs } = await stat(file, { bigint: true });
+    const identity = [resolvePath(file), dev, ino, size, mtimeNs, ctimeNs];
+    return [...identity, fps, startSeconds, ffprobe].join('\0');
+  };
+  const key = await currentKey();
   if (latestTiming?.key === key) return latestTiming.timing;
   const timing = await decodeVideoTiming(file, fps, startSeconds, ffprobe);
-  latestTiming = { key, timing };
+  // A file that changed during the decode may not match either state, so do not keep its result.
+  if ((await currentKey()) === key) latestTiming = { key, timing };
   return timing;
 }
 

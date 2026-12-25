@@ -1,4 +1,4 @@
-import { appendFile, mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -51,8 +51,11 @@ describe('video timing', () => {
     expect(await probeVideoTiming(source, 30, 0, FFPROBE)).toBe(first);
     expect((await probeVideoTiming(source, 60, 0, FFPROBE)).frameCount).toBe(59);
     const again = await probeVideoTiming(source, 30, 0, FFPROBE);
-    await appendFile(source, Buffer.alloc(16));
-    expect(await probeVideoTiming(source, 30, 0, FFPROBE)).not.toBe(again);
+    expect(await probeVideoTiming(source, 30, 0.01, FFPROBE)).not.toBe(again);
+    const latest = await probeVideoTiming(source, 30, 0, FFPROBE);
+    // The same size and content, but written again.
+    await writeFile(source, await readFile(source));
+    expect(await probeVideoTiming(source, 30, 0, FFPROBE)).not.toBe(latest);
     await create('same.mkv', 'testsrc2=s=64x64:r=30:d=2');
     expect((await probeVideoTiming(source, 30, 0, FFPROBE)).frameCount).toBe(60);
   });
