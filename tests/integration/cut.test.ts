@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { probeMedia, probeVideoFrameCount } from '../../src/adapters/ffprobe.js';
 import { runCutCli } from '../../src/cli/cut.js';
-import { analyzeDryRun, parseDryRunArguments } from '../../src/cli/dry-run.js';
+import { analyzeDryRun, parseDryRunArguments, runDryRunCli } from '../../src/cli/dry-run.js';
 import { generateFixtures } from '../helpers/fixtures.js';
 import { FFMPEG, FFPROBE, run } from '../helpers/exec.js';
 
@@ -90,6 +90,66 @@ describe('cut command with real tools', () => {
     expect(result.status).toBe(0);
     const media = await probeMedia(join(file('out'), '録画 60fps.cut.mp4'), FFPROBE);
     expect(media.durationSeconds).toBeCloseTo(1.5, 1);
+  });
+
+  it('describes every audio track when cutting and in a dry-run', async () => {
+    const source = file('tracks.mkv');
+    // Mix (tone throughout), voice (tone for half a second), a copy of the mix, a short silent track.
+    await run(FFMPEG, [
+      '-v',
+      'error',
+      '-i',
+      file('no-audio.mp4'),
+      '-f',
+      'lavfi',
+      '-i',
+      'sine=f=440:r=48000:d=4,volume=4',
+      '-f',
+      'lavfi',
+      '-i',
+      "aevalsrc='if(between(t,1,1.5),0.5*sin(2*PI*440*t),0)':s=44100:d=4",
+      '-f',
+      'lavfi',
+      '-i',
+      'anullsrc=r=48000:cl=stereo:d=1',
+      ...['0:v', '1:a', '2:a', '1:a', '3:a'].flatMap((stream) => ['-map', stream]),
+      '-c:v',
+      'copy',
+      '-c:a',
+      'pcm_s16le',
+      '-metadata:s:a:1',
+      'title=マイク',
+      source,
+    ]);
+    const args = ['--mode', 'audio', '--audio-stream', '1'];
+    const result = await cut([source, ...args, '--output-dir', file('tracks-out')]);
+    expect(result.status).toBe(0);
+    const listed =
+      /^ {2}([* ]) (\d)( "[^"]+")?: (silent|peak (\S+) dB, .* (\S+)% of the time)(.*)$/gm;
+    const tracks = [...result.err.matchAll(listed)];
+    expect(tracks.map((match) => [match[1], match[2], match[3], match[7]])).toEqual([
+      [' ', '0', undefined, ''],
+      ['*', '1', ' "マイク"', ''],
+      [' ', '2', undefined, ', same sound as track 0'],
+      [' ', '3', undefined, ''],
+    ]);
+    expect(Number(tracks[1]?.[5])).toBeCloseTo(-6, 0);
+    expect(tracks.map((match) => Math.round(Number(match[6] ?? '0')))).toEqual([
+      100,
+      expect.toSatisfy((value: number) => value >= 12 && value <= 14),
+      100,
+      0,
+    ]);
+
+    const err: string[] = [];
+    const status = await runDryRunCli([source, '--dry-run', ...args, ...analysis], '0.0.0', {
+      stdout: () => undefined,
+      stderr: (text) => void err.push(text),
+    });
+    expect(status).toBe(0);
+    expect([...err.join('').matchAll(listed)].map((match) => match[0])).toEqual(
+      tracks.map((match) => match[0]),
+    );
   });
 
   it('refuses a variable-frame-rate source without leaving files', async () => {

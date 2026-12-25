@@ -18,8 +18,6 @@ const reportFor = (path: string, kept: Interval[] = [{ start: 10, end: 40 }]) =>
     settings: {},
     kept,
   });
-const audio = { index: 1, sampleRate: 48000, channels: 2, startTime: 0 };
-
 describe('cut arguments', () => {
   it('separates the options of cutting and dry-run', () => {
     expect(
@@ -59,14 +57,12 @@ describe('cut command', () => {
       allKept: false,
     };
   });
-  const probe = vi.fn(() =>
-    Promise.resolve({ videos: [], audios: [audio], durationSeconds: 1, startTime: 0 }),
-  );
+  const describeTracks = vi.fn(() => Promise.resolve<string[]>([]));
   const run = (args: string[], signal?: AbortSignal) =>
     runCutCli([...args, ...thresholds], '1', io, {
       analyze,
       render,
-      probe,
+      describeTracks,
       ...(signal === undefined ? {} : { signal }),
     });
 
@@ -125,15 +121,14 @@ describe('cut command', () => {
     expect(await readdir(directory)).toEqual(['a.mp4', 'b.mkv']);
   });
 
-  it('warns that extra audio tracks are not written', async () => {
-    probe.mockResolvedValueOnce({
-      videos: [],
-      audios: [audio, audio],
-      durationSeconds: 1,
-      startTime: 0,
+  it('describes the audio tracks before the analysis', async () => {
+    describeTracks.mockResolvedValueOnce(['[audio-tracks] two', '  * 0']);
+    analyze.mockImplementationOnce((request) => {
+      expect(err.join('')).toContain('[audio-tracks] two\n  * 0\n');
+      return Promise.resolve(reportFor(request.file));
     });
     expect(await run([join(directory, 'a.mp4')])).toBe(0);
-    expect(err.join('')).toContain('[audio-tracks]');
+    expect(analyze).toHaveBeenCalledOnce();
   });
 
   it('stops the remaining videos when interrupted', async () => {
