@@ -36,16 +36,23 @@ export async function measureAudioTracks(
 ): Promise<AudioTrackLevel[]> {
   const { ffmpeg = 'ffmpeg', threshold, durationSeconds, signal } = options;
   if (tracks.length === 0) return [];
+  // Without a known length nothing says how far to pad, so read the tracks one by one.
+  if (durationSeconds === undefined && tracks.length > 1) {
+    const levels: AudioTrackLevel[] = [];
+    for (const track of tracks) levels.push(...(await measureAudioTracks(file, [track], options)));
+    return levels;
+  }
   const count = tracks.length;
   // amerge stops at the shortest input, so pad each one and end at the length of the file.
   const pad =
     durationSeconds === undefined
       ? ''
       : `,apad=whole_len=${String(Math.ceil(durationSeconds * SAMPLE_RATE))}`;
+  const firstStart = Math.min(...tracks.map(({ startTime }) => startTime));
   const graph = [
     ...tracks.map(
-      ({ index }, i) =>
-        `[0:a:${String(index)}]aresample=${String(SAMPLE_RATE)},aformat=sample_fmts=s16:channel_layouts=mono,asetpts=N/SR/TB${pad}[t${String(i)}]`,
+      ({ index, startTime }, i) =>
+        `[0:a:${String(index)}]aresample=${String(SAMPLE_RATE)},aformat=sample_fmts=s16:channel_layouts=mono,asetpts=N/SR/TB,adelay=${String(Math.round((startTime - firstStart) * SAMPLE_RATE))}S:all=1${pad}[t${String(i)}]`,
     ),
     count === 1
       ? '[t0]anull[out]'
@@ -62,26 +69,27 @@ export async function measureAudioTracks(
   const active = new Array<number>(count).fill(0);
   // same[i] holds the earlier tracks that have matched track i so far.
   const same = tracks.map((_, i) => Array.from({ length: i }, (__, j) => j));
-  let windows = 0;
+  let totalFrames = 0;
   // Copied here window by window, because pipe chunks need not be aligned to 16 bits.
   const samples = new Int16Array(windowFrames * count);
   const sampleBytes = new Uint8Array(samples.buffer);
   const readWindow = (bytes: Uint8Array): void => {
     sampleBytes.set(bytes);
-    const length = Math.floor(bytes.length / 2 / count) * count;
+    const frames = Math.floor(bytes.length / 2 / count);
+    const length = frames * count;
     for (let i = 0; i < count; i++) {
       let highest = 0;
       for (let k = i; k < length; k += count)
         highest = Math.max(highest, Math.abs(samples[k] ?? 0));
       const level = toUnorm16(Math.min(highest / 32767, 1));
       peaks[i] = Math.max(peaks[i] ?? 0, level);
-      if (level >= threshold) active[i] = (active[i] ?? 0) + 1;
+      if (level >= threshold) active[i] = (active[i] ?? 0) + frames;
       same[i] = (same[i] ?? []).filter((j) => {
         for (let k = 0; k < length; k += count) if (samples[k + i] !== samples[k + j]) return false;
         return true;
       });
     }
-    windows++;
+    totalFrames += frames;
   };
 
   const child = spawn(ffmpeg, args, {
@@ -102,9 +110,14 @@ export async function measureAudioTracks(
     pending = pending.subarray(offset);
   });
   await new Promise<void>((resolve, reject) => {
-    child.on('error', reject);
+    // Wait for close even after an abort, so the process is gone when this returns.
+    let error: Error | undefined;
+    child.on('error', (value) => {
+      error = value;
+    });
     child.on('close', (code) => {
-      if (code === 0) resolve();
+      if (error !== undefined) reject(error);
+      else if (code === 0) resolve();
       else reject(new Error(`ffmpeg exited with code ${String(code)}: ${errorText}`));
     });
   });
@@ -115,7 +128,7 @@ export async function measureAudioTracks(
     return {
       index,
       peak: peaks[i] ?? 0,
-      activeRatio: windows === 0 ? 0 : (active[i] ?? 0) / windows,
+      activeRatio: totalFrames === 0 ? 0 : (active[i] ?? 0) / totalFrames,
       ...(twin === undefined ? {} : { sameAs: twin }),
     };
   });

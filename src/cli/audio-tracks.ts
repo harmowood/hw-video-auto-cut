@@ -77,8 +77,10 @@ export async function describeAudioTracks(
   try {
     media = await probe(request.file, request.ffprobe);
   } catch {
+    signal?.throwIfAborted();
     return [];
   }
+  signal?.throwIfAborted();
   const { audios, durationSeconds } = media;
   if (audios.length < 2) return [];
   let levels: AudioTrackLevel[] | undefined;

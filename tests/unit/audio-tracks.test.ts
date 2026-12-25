@@ -85,4 +85,21 @@ describe('audio track warning', () => {
       ),
     ).rejects.toThrow();
   });
+
+  it('stops when interrupted while probing, whatever the probe returns', async () => {
+    const request = { file: 'a.mkv', audioThreshold: 1311, ffmpeg: 'f', ffprobe: 'p' };
+    for (const outcome of [
+      () => Promise.reject(new Error('x')),
+      () => Promise.resolve({ videos: [], durationSeconds: 1, audios: [track(0)] }),
+    ]) {
+      const controller = new AbortController();
+      const probe = () => {
+        controller.abort();
+        return outcome();
+      };
+      await expect(
+        describeAudioTracks(request, { signal: controller.signal, probe }),
+      ).rejects.toThrow();
+    }
+  });
 });
