@@ -9,6 +9,14 @@ export interface AudioCutOptions {
   readonly fadeSeconds?: number;
   /** Length of the source in timebase frames. A segment that ends there gets no fade-out. */
   readonly totalFrames?: number;
+  /**
+   * Sample rate of the audio. When set, every segment gets an exact sample count taken from its
+   * position in the joined output, so rounding to whole samples never adds up over many cuts. The
+   * input must then be long enough for every segment (for example through `apad`).
+   */
+  readonly sampleRate?: number;
+  /** Output frame at which the first interval starts, for `sampleRate` (default 0). */
+  readonly outputStart?: number;
   /** Label of the audio input in the filter graph (default `[0:a:0]`). */
   readonly input?: string;
   /** Label of the resulting audio stream (default `[aout]`). */
@@ -49,6 +57,8 @@ export function buildAudioCutGraph(
   const {
     fadeSeconds = DEFAULT_FADE_SECONDS,
     totalFrames,
+    sampleRate,
+    outputStart = 0,
     input = '[0:a:0]',
     output = '[aout]',
   } = options;
@@ -60,19 +70,27 @@ export function buildAudioCutGraph(
   if (intervals.length === 0) return undefined;
 
   const fps = timebase.num / timebase.den;
+  const outputSample = (frame: number, rate: number) =>
+    Math.round(((outputStart + frame) * timebase.den * rate) / timebase.num);
   const parts: string[] = [];
   const labels: string[] = [];
   let keptFrames = 0;
   intervals.forEach(({ start, end }, i) => {
     if (!(end > start))
       throw new Error(`Empty or reversed interval: [${String(start)}, ${String(end)})`);
+    const joinedStart = keptFrames;
     keptFrames += end - start;
     const duration = (end - start) / fps;
     const fade = Math.min(fadeSeconds, duration / 2);
-    const filters = [
-      `atrim=start=${frameSeconds(start, timebase)}:end=${frameSeconds(end, timebase)}`,
-      'asetpts=PTS-STARTPTS',
-    ];
+    const from = `atrim=start=${frameSeconds(start, timebase)}`;
+    const filters =
+      sampleRate === undefined
+        ? [`${from}:end=${frameSeconds(end, timebase)}`, 'asetpts=PTS-STARTPTS']
+        : [
+            from,
+            'asetpts=PTS-STARTPTS',
+            `atrim=end_sample=${String(outputSample(keptFrames, sampleRate) - outputSample(joinedStart, sampleRate))}`,
+          ];
     if (fade > 0 && start > 0) filters.push(`afade=t=in:st=0:d=${fade.toFixed(6)}`);
     if (fade > 0 && (totalFrames === undefined || end < totalFrames)) {
       filters.push(`afade=t=out:st=${(duration - fade).toFixed(6)}:d=${fade.toFixed(6)}`);

@@ -16,7 +16,7 @@ Tests use generated media for AV cuts, no audio, selected audio, delayed audio s
 
 A recording may lack a few frames as long as the others sit on the timebase grid: up to three, or 1% of its length if that is more. OBS files often lack one or two just before the last frame. The previous frame is shown in their place, so frame numbers and audio stay aligned, and `filledFrames` reports how many were missing. Larger gaps are treated as VFR and refused.
 
-Kept video and audio segments are joined separately, and joined video frames are renumbered on the timebase. MKV stores timestamps in whole milliseconds; joining both together padded the audio at every cut, and enough cuts made the output fail validation. Tests cut a generated MKV 140 times at 30 fps/48 kHz and 30000/1001 fps/44.1 kHz and require the sound in the last segment to stay within 2 ms.
+Kept video and audio segments are joined separately. Joined video frames are renumbered on the timebase, and each audio segment gets the sample count of its place in the joined output, so rounding does not add up. Joining both together could pad the audio at a cut when video timestamps were rounded, as in MKV files with millisecond timestamps, and enough such cuts made the output fail validation. Tests cut generated MKV files 140 to 200 times at 30 and 30000/1001 fps, including audio that starts late or early, ends early, or comes with a missing video frame, and require picture and sound near the end to match (exact video frame, sound within 3 ms).
 
 ## 日本語
 
@@ -34,7 +34,7 @@ Refs #7。`src/render/render.ts` の `renderVideo(input, output, kept, options)`
 
 他のフレームがタイムベースの位置にそろっていれば、少数のフレームが抜けた録画も受け付けます(3フレームまで。長さの1%がそれより多ければ、1%まで)。OBS のファイルは、最後のフレームの直前が1〜2枚抜けていることがよくあります。抜けた位置には直前のフレームを表示し、フレーム番号と音声のずれを防ぎます。抜けた数は `filledFrames` で返します。それより多い場合は VFR として拒否します。
 
-保持区間の映像と音声は別々に連結し、連結後の映像フレームはタイムベースに沿って番号を振り直します。MKV は時刻をミリ秒単位で保存するため、映像と音声をまとめて連結するとカットごとに音声へ無音が足され、カットが多いと出力の検証に失敗していました。テストでは、生成した MKV を 30fps・48kHz と 30000/1001fps・44.1kHz でそれぞれ140か所カットし、最後の区間の音のずれが 2ms 以内であることを確認します。
+保持区間の映像と音声は別々に連結します。連結後の映像フレームはタイムベースに沿って番号を振り直し、音声の各区間は、連結後の位置から求めたサンプル数にそろえるため、丸めの誤差はたまりません。まとめて連結すると、時刻がミリ秒単位の MKV のように映像の時刻が丸められている場合、つなぎ目で音声に無音が足されることがあり、それが重なると出力の検証に失敗していました。テストでは、生成した MKV を 30fps と 30000/1001fps で140〜200か所カットし、音声の開始が遅い・早い場合、音声が途中で終わる場合、映像フレームが抜けている場合も含めて、終わり近くの映像と音が合うこと(映像はフレーム単位で一致、音は 3ms 以内)を確認します。
 
 ## Fast-forward / 早送り
 

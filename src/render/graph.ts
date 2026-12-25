@@ -57,6 +57,7 @@ export function buildRenderGraph(
       `[0:a:${String(audio.index)}]asetpts=PTS-STARTPTS${alignment},asetpts=PTS-STARTPTS,apad,asplit=${String(n)}${intervals.map((_, i) => `[ai${String(i)}]`).join('')}`,
     );
   }
+  let outputStart = 0;
   intervals.forEach(({ start, end }, i) => {
     const id = String(i);
     parts.push(
@@ -67,11 +68,14 @@ export function buildRenderGraph(
         input: `[ai${id}]`,
         output: `[a${id}]`,
         totalFrames: options.totalFrames,
+        sampleRate: audio.sampleRate,
+        outputStart,
         ...(options.fadeSeconds === undefined ? {} : { fadeSeconds: options.fadeSeconds }),
       });
       if (cut === undefined) throw new Error('Missing audio segment');
       parts.push(cut.graph);
     }
+    outputStart += end - start;
   });
   const labels = (name: string) => intervals.map((_, i) => `[${name}${String(i)}]`).join('');
   // Join video and audio separately. A joint concat pads the shorter stream at every cut, so
@@ -82,6 +86,6 @@ export function buildRenderGraph(
   if (audio !== undefined) parts.push(`${labels('a')}concat=n=${String(n)}:v=0:a=1[aout]`);
   return {
     graph: parts.join(';'),
-    keptFrames: intervals.reduce((sum, v) => sum + v.end - v.start, 0),
+    keptFrames: outputStart,
   };
 }

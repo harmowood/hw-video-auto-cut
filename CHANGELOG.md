@@ -47,7 +47,7 @@ Follows the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format and 
 
 #### Fixed
 
-- Rendering joins video and audio separately and renumbers the joined frames, so many cuts in an MKV (or a file remuxed from one) no longer delay the audio at each cut or fail with `Output frame count validation failed` (#7, #16).
+- Rendering joins video and audio separately, renumbers the joined frames and gives audio segments exact sample counts. Many cuts in files with rounded video timestamps (such as MKV with millisecond timestamps) could delay the audio and fail with `Output frame count validation failed`; NTSC frame rates could shift the audio by rounding (#7, #16).
 - `hwvac doctor` accepts the two-character filter flags listed by FFmpeg 9.1 instead of reporting every filter as missing.
 
 #### Changed
@@ -99,7 +99,7 @@ Follows the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format and 
 
 #### Fixed
 
-- 映像と音声を別々に連結し、連結後のフレーム番号を振り直すようにした。カットの多いMKV(およびMKVからコピー変換した動画)で、つなぎ目ごとに音声が遅れる問題と、`Output frame count validation failed` で失敗する問題を修正(#7、#16)。
+- 映像と音声を別々に連結し、連結後のフレーム番号の振り直しと、音声区間のサンプル数の調整を行うようにした。映像の時刻が丸められたファイル(時刻がミリ秒単位のMKVなど)でカットが多いと、音声が遅れたり `Output frame count validation failed` で失敗したりする問題と、NTSCのフレームレートで丸めにより音声がずれうる問題を修正(#7、#16)。
 - `hwvac doctor` が、FFmpeg 9.1 の2文字のフィルター記号を受け付けるようにした。全フィルターを不足と表示していた問題を修正。
 
 #### Changed

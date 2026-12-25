@@ -31,6 +31,21 @@ describe('render graph', () => {
     expect(graph.match(/afade=t=out/g)).toHaveLength(1);
   });
 
+  it('keeps the rounding of audio segments from adding up over many cuts', () => {
+    const ntsc = { num: 30000, den: 1001 };
+    const many = Array.from({ length: 1000 }, (_, i) => ({ start: i * 15, end: i * 15 + 8 }));
+    const { graph } = buildRenderGraph(many, ntsc, {
+      totalFrames: 15000,
+      audio: { index: 0, offsetSeconds: 0, sampleRate: 8000 },
+    });
+    const samples = [...graph.matchAll(/atrim=end_sample=(\d+)/g)].map((match) => Number(match[1]));
+    expect(samples).toHaveLength(1000);
+    expect(new Set(samples)).toEqual(new Set([2135, 2136]));
+    expect(samples.reduce((sum, value) => sum + value, 0)).toBe(
+      Math.round((8000 * 1001 * 8000) / 30000),
+    );
+  });
+
   it('trims audio that starts earlier than video', () => {
     expect(
       buildRenderGraph(intervals, tb, {
