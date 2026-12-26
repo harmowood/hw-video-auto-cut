@@ -13,7 +13,8 @@ node dist/cli/index.js ./recordings --recursive --motion-threshold 0.02 --audio-
 
 - Output is `auto-cut/<name>.cut.mp4` beside the source, or the same relative path under `--output-dir`. The source and existing files are never changed: an existing output is reported as a failure. See [input-discovery.md](input-discovery.md).
 - A folder is processed one video at a time, without subfolders unless `--recursive` is given. A failed video does not stop the rest.
-- All analysis options of dry-run apply. `--keep`/`--cut` need a single file; `--report`, `--report-file` and `--drop-frame` need `--dry-run`.
+- All analysis options of dry-run apply. `--keep`/`--cut` need a single file; `--report`, `--report-file` and `--drop-frame` need `--dry-run`: writing a video produces no report, so run the same settings with `--dry-run` to get the JSON.
+- `--region` only chooses where motion is measured. It does not crop, blur or hide anything: the output always shows the whole frame, so cover private parts such as a chat panel in an editor before publishing.
 - One audio track is written: track 0, or the one chosen with `--audio-stream`. When the source has more, all tracks are listed before the analysis (also in a dry-run), so that you can pick the one that holds only the voice:
 
   ```text
@@ -39,6 +40,7 @@ node dist/cli/index.js work.mkv --mode motion --motion-threshold 0.02 --audio-th
 
 - The sound of these parts is sped up as well, with its pitch unchanged. `--removed-audio mute` silences them instead, which suits videos where fast game sound or music would be distracting. Kept parts sound the same either way.
 - When every audio track is silent, as OBS writes for unused ones, the output gets no audio track, and a note says so. Every sample of every track is checked; only sound fainter than one 16-bit step (about -90 dB) counts as silence.
+- The output is named `<name>.cut.mp4` here too. Since existing files are never replaced, give a different `--output-dir` to have both a cut and a fast-forwarded version.
 - Every Nth frame is shown and the frame rate stays the same. Parts shorter than N frames still show their first frame.
 - If nothing would be kept, the whole video is fast-forwarded instead of being refused.
 - `--dry-run` accepts the option too and reports the output times. It cannot be combined with `--report edl`.
@@ -60,7 +62,8 @@ node dist/cli/index.js ./recordings --recursive --motion-threshold 0.02 --audio-
 
 - 出力は、元動画の隣の `auto-cut/<名前>.cut.mp4`、または `--output-dir` の下の同じ相対パスです。元動画と既存のファイルは変更せず、出力が既にあれば失敗として報告します。[input-discovery.md](input-discovery.md) を参照してください。
 - フォルダーは1本ずつ処理します。`--recursive` がなければサブフォルダーは対象外です。1本が失敗しても、残りを続けます。
-- dry-run の解析オプションをすべて使えます。`--keep`・`--cut` は単一ファイルだけ、`--report`・`--report-file`・`--drop-frame` は `--dry-run` だけで使えます。
+- dry-run の解析オプションをすべて使えます。`--keep`・`--cut` は単一ファイルだけ、`--report`・`--report-file`・`--drop-frame` は `--dry-run` だけで使えます。動画の書き出しではレポートを出さないので、JSON が必要なら、同じ設定に `--dry-run` を付けて実行してください。
+- `--region` は、動きを調べる範囲を選ぶだけです。切り抜き・ぼかし・目隠しはせず、出力には必ず画面全体が映ります。チャット欄などの見せたくない部分は、公開する前に動画編集ソフトで隠してください。
 - 書き出す音声は1トラックです(既定はトラック0、`--audio-stream` で選択)。元動画に複数あれば、解析の前に全トラックを一覧で表示します(dry-run でも同じ)。声だけが入ったトラックを選ぶ目安にしてください。
 
   ```text
@@ -86,6 +89,7 @@ node dist/cli/index.js work.mkv --mode motion --motion-threshold 0.02 --audio-th
 
 - 早送りの部分は、音も高さを変えずに速くします。速くなったゲーム音やBGMが気になる動画では、`--removed-audio mute` で早送りの部分だけ無音にできます。残す部分の音は、どちらでも変わりません。
 - 全トラックが無音の場合(OBS で使っていないトラックなど)は、出力に音声トラックを入れず、その旨を表示します。音の有無は、全トラックの全サンプルで調べます。16ビットの最小の1段(約 -90dB)より小さい音だけを無音とみなします。
+- 出力の名前は、早送りでも `<名前>.cut.mp4` です。既存のファイルは置き換えないので、カット版と早送り版の両方を作るときは、`--output-dir` を分けてください。
 - N フレームごとに1枚を表示し、フレームレートは変えません。N フレームより短い部分も、先頭の1枚は表示します。
 - 何も残らない場合は、拒否せずに動画全体を早送りします。
 - `--dry-run` でも使え、出力での時刻をレポートに出します。`--report edl` とは併用できません。
