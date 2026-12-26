@@ -96,6 +96,16 @@ describe('dry-run arguments', () => {
     expect(() => parseDryRunArguments([...base, '--drop-frame'])).toThrow(UsageError);
   });
 
+  it('parses the fast-forward speed and rejects bad values and EDL', () => {
+    expect(parseDryRunArguments(base).removedSpeed).toBeUndefined();
+    expect(parseDryRunArguments([...base, '--removed-speed', '8']).removedSpeed).toBe(8);
+    for (const value of ['1', '65', '2.5', '8x', ''])
+      expect(() => parseDryRunArguments([...base, '--removed-speed', value])).toThrow(UsageError);
+    expect(() =>
+      parseDryRunArguments([...base, '--removed-speed', '8', '--report', 'edl']),
+    ).toThrow(/--report edl/);
+  });
+
   it('parses optional audio cutoffs and rejects malformed/reversed bands', () => {
     expect(
       parseDryRunArguments([...base, '--audio-highpass', '300', '--audio-lowpass', '3000']),
@@ -139,6 +149,24 @@ describe('dry-run command output and status', () => {
     expect(stdout).toHaveBeenCalledWith(`${JSON.stringify(report, null, 2)}\n`);
     expect(stderr).toHaveBeenCalledWith('Mode: auto -> motion\n');
     expect(stderr.mock.calls.some(([text]) => String(text).includes('all-removed'))).toBe(true);
+  });
+
+  it('checks for sound instead of listing tracks when fast-forwarding', async () => {
+    const stderr = vi.fn();
+    const analyze = vi.fn();
+    const describeTracks = vi.fn();
+    const status = await runDryRunCli(
+      [...base, '--removed-speed', '8'],
+      '1',
+      { stdout: vi.fn(), stderr },
+      analyze,
+      describeTracks,
+      () => Promise.reject(new Error('not silent')),
+    );
+    expect(status).toBe(1);
+    expect(stderr).toHaveBeenCalledWith('not silent\n');
+    expect(analyze).not.toHaveBeenCalled();
+    expect(describeTracks).not.toHaveBeenCalled();
   });
 
   it('emits video EDL instead of JSON when requested', async () => {

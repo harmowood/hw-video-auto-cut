@@ -20,6 +20,7 @@ const REQUIRED_FILTERS = [
   'asplit',
   'apad',
   'afade',
+  'astats',
   'concat',
 ];
 const REQUIRED_ENCODERS = ['libx264', 'aac'];

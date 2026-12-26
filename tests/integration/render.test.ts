@@ -295,7 +295,7 @@ describe('safe video rendering', () => {
         ...options,
         removedSpeed: 8,
       }),
-    ).rejects.toThrow('without audio');
+    ).rejects.toThrow('speed of audio');
     await clean();
   });
 

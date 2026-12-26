@@ -148,6 +148,20 @@ describe('video-only CMX 3600 cuts', () => {
     ).toThrow();
   });
 
+  it('rejects a report with fast-forwarded parts', () => {
+    const report = buildReport({
+      tool: { name: 'hwvac', version: '1' },
+      path: 'clip.mp4',
+      totalFrames: 60,
+      timebase: { num: 30, den: 1 },
+      mode: { requested: 'motion', used: 'motion' },
+      settings: {},
+      kept: [{ start: 0, end: 30 }],
+      removedSpeed: 8,
+    });
+    expect(() => reportToEdl(report)).toThrow('fast-forwarded');
+  });
+
   it('rejects more than 999 events', () => {
     expect(() =>
       buildEdl(

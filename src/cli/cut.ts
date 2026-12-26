@@ -3,7 +3,7 @@ import { dirname, resolve } from 'node:path';
 import { helpText } from '../core/version.js';
 import { discoverInputs, type InputJob } from '../input/discover.js';
 import { renderVideo } from '../render/render.js';
-import { describeAudioTracks } from './audio-tracks.js';
+import { describeAudioTracks, requireSilentAudio } from './audio-tracks.js';
 import {
   analyzeDryRun,
   parseAnalysisArguments,
@@ -26,6 +26,7 @@ export interface CutDependencies {
   readonly analyze?: typeof analyzeDryRun;
   readonly render?: typeof renderVideo;
   readonly describeTracks?: typeof describeAudioTracks;
+  readonly checkSilence?: typeof requireSilentAudio;
 }
 
 const message = (error: unknown): string =>
@@ -70,21 +71,29 @@ async function cutOne(
     analyze = analyzeDryRun,
     render = renderVideo,
     describeTracks = describeAudioTracks,
+    checkSilence = requireSilentAudio,
   } = dependencies;
   const analysis = { ...request.analysis, file: job.input };
+  const { removedSpeed } = analysis;
   const before = await lstat(job.input);
-  for (const line of await describeTracks(analysis, signal === undefined ? {} : { signal }))
+  const inspectAudio = removedSpeed === undefined ? describeTracks : checkSilence;
+  for (const line of await inspectAudio(analysis, signal === undefined ? {} : { signal }))
     io.stderr(`${line}\n`);
   const report = await analyze(analysis, version);
   signal?.throwIfAborted();
   io.stderr(`Mode: ${report.mode.requested} -> ${report.mode.used}\n`);
   for (const warning of report.warnings) io.stderr(`[${warning.code}] ${warning.message}\n`);
-  if (report.status === 'all_removed') throw new Error('Nothing is kept, so no video was written');
+  if (report.status === 'all_removed' && removedSpeed === undefined)
+    throw new Error('Nothing is kept, so no video was written');
   const after = await lstat(job.input);
   if (before.ino !== after.ino || before.size !== after.size || before.mtimeMs !== after.mtimeMs)
     throw new Error('Input changed before rendering');
   io.stderr(
-    `Keeping ${String(report.summary.kept_frames)} of ${String(report.input.frames)} frames in ${String(report.kept.length)} parts; encoding...\n`,
+    `Keeping ${String(report.summary.kept_frames)} of ${String(report.input.frames)} frames in ${String(report.kept.length)} parts${
+      removedSpeed === undefined || report.removed.length === 0
+        ? ''
+        : `, the rest at ${String(removedSpeed)}x (${String(report.summary.output_frames)} frames in total)`
+    }; encoding...\n`,
   );
   const folder = dirname(job.output);
   const created = await mkdir(folder, { recursive: true });
@@ -99,6 +108,7 @@ async function cutOne(
         ffmpeg: analysis.ffmpeg,
         ffprobe: analysis.ffprobe,
         ...(analysis.audioStream === undefined ? {} : { audioStream: analysis.audioStream }),
+        ...(removedSpeed === undefined ? {} : { removedSpeed, dropAudio: true }),
         ...(signal === undefined ? {} : { signal }),
       },
     );

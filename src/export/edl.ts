@@ -122,6 +122,8 @@ export function buildEdl(
 export function reportToEdl(report: Report, options: EdlOptions = {}): string {
   if (report.schema_version !== REPORT_SCHEMA_VERSION)
     throw new Error('Unsupported report schema for EDL');
+  if (report.removed_speed !== undefined)
+    throw new Error('EDL export does not support fast-forwarded parts');
   return buildEdl(
     report.input.path,
     report.kept.map((v) => ({ start: v.start_frame, end: v.end_frame })),

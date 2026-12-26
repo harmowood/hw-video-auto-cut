@@ -10,6 +10,8 @@ Follows the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format and 
 
 #### Added
 
+- `--removed-speed <2-64>` fast-forwards the removed parts of silent videos instead of cutting them, in the cut command and in dry-run reports ([cutting.md](docs/cutting.md); #43; sound is not supported yet).
+
 - Sources with several audio tracks get a list of names, peak levels, share of time above the audio threshold and identical or silent tracks, before cutting and in dry-run (#5, #16).
 
 - Rendering accepts recordings with a few missing frames (common just before the end of OBS files) and shows the previous frame there; `filledFrames` reports the count (#7, #16).
@@ -49,6 +51,7 @@ Follows the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format and 
 
 #### Fixed
 
+- Motion analysis no longer shifts when the times in a file do not start at zero (for example, AAC audio in MKV that starts 21 ms before the video shifted it by a frame); cutting such a file failed with `Source length does not match the supplied frame count` (#7, #16).
 - Rendering joins video and audio separately, renumbers the joined frames and gives audio segments exact sample counts. Many cuts in files with rounded video timestamps (such as MKV with millisecond timestamps) could delay the audio and fail with `Output frame count validation failed`; NTSC frame rates could shift the audio by rounding (#7, #16).
 - `hwvac doctor` accepts the two-character filter flags listed by FFmpeg 9.1 instead of reporting every filter as missing.
 
@@ -65,6 +68,8 @@ Follows the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format and 
 ### [Unreleased]
 
 #### Added
+
+- `--removed-speed <2〜64>` で、無音の動画の除外部分を、カットせずに早送りで残す。カットのコマンドと dry-run のレポートに対応([cutting.md](docs/cutting.md)。#43。音声付きは未対応)。
 
 - 音声トラックが複数ある動画では、カットの前と dry-run で、各トラックの名前、最大音量、音声の閾値を超える時間の割合、同じ中身・無音のトラックを一覧表示する(#5、#16)。
 
@@ -105,6 +110,7 @@ Follows the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format and 
 
 #### Fixed
 
+- ファイル内の時刻が0から始まらない動画で、動きの解析がずれる問題を修正(例: MKV の AAC 音声が映像より21ms先に始まると、1フレームずれた)。こうした動画のカットは `Source length does not match the supplied frame count` で失敗していた(#7、#16)。
 - 映像と音声を別々に連結し、連結後のフレーム番号の振り直しと、音声区間のサンプル数の調整を行うようにした。映像の時刻が丸められたファイル(時刻がミリ秒単位のMKVなど)でカットが多いと、音声が遅れたり `Output frame count validation failed` で失敗したりする問題と、NTSCのフレームレートで丸めにより音声がずれうる問題を修正(#7、#16)。
 - `hwvac doctor` が、FFmpeg 9.1 の2文字のフィルター記号を受け付けるようにした。全フィルターを不足と表示していた問題を修正。
 

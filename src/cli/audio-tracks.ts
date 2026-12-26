@@ -1,3 +1,4 @@
+import { measureAudioPeaks } from '../adapters/ffmpeg-audio-peaks.js';
 import { measureAudioTracks, type AudioTrackLevel } from '../adapters/ffmpeg-audio-tracks.js';
 import { probeMedia, type AudioStreamInfo, type MediaInfo } from '../adapters/ffprobe.js';
 
@@ -15,6 +16,15 @@ export interface AudioTrackDependencies {
   readonly probe?: (file: string, ffprobe: string) => Promise<MediaInfo>;
   readonly measure?: typeof measureAudioTracks;
 }
+
+export interface SilenceDependencies {
+  readonly signal?: AbortSignal;
+  readonly probe?: (file: string, ffprobe: string) => Promise<MediaInfo>;
+  readonly measurePeaks?: typeof measureAudioPeaks;
+}
+
+/** Just below one 16-bit step (-90.309 dB); anything fainter counts as silence. */
+const AUDIBLE_DB = -90.31;
 
 /** A track title for the terminal: one short line without control or direction characters. */
 function displayTitle(title: string | undefined): string {
@@ -62,6 +72,34 @@ export function formatAudioTracks(
       `[audio-track-quiet] Track ${String(used)} never reaches the audio threshold, but another track does.`,
     );
   return lines;
+}
+
+/**
+ * Fast-forward cannot change the speed of sound yet, so allow only sources whose audio tracks are
+ * all silent (OBS writes such tracks) and say that they are left out. Checked before the analysis.
+ */
+export async function requireSilentAudio(
+  request: AudioTrackRequest,
+  dependencies: SilenceDependencies = {},
+): Promise<string[]> {
+  const { signal, probe = probeMedia, measurePeaks = measureAudioPeaks } = dependencies;
+  const { audios } = await probe(request.file, request.ffprobe);
+  signal?.throwIfAborted();
+  if (audios.length === 0) return [];
+  const peaks = await measurePeaks(request.file, audios.length, {
+    ffmpeg: request.ffmpeg,
+    ...(signal === undefined ? {} : { signal }),
+  });
+  const audible = peaks.flatMap((peak, index) =>
+    peak >= AUDIBLE_DB ? [`${String(index)} (peak ${peak.toFixed(1)} dB)`] : [],
+  );
+  if (audible.length > 0)
+    throw new Error(
+      `--removed-speed does not support sound yet, and these audio tracks are not silent: ${audible.join(', ')}`,
+    );
+  return [
+    `[silent-audio-omitted] All audio tracks (${String(audios.length)}) are silent; the fast-forwarded video has no audio track.`,
+  ];
 }
 
 /**

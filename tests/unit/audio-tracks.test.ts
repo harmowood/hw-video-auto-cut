@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import { describeAudioTracks, formatAudioTracks } from '../../src/cli/audio-tracks.js';
+import {
+  describeAudioTracks,
+  formatAudioTracks,
+  requireSilentAudio,
+} from '../../src/cli/audio-tracks.js';
 
 const track = (index: number, title?: string) => ({
   index,
@@ -101,5 +105,32 @@ describe('audio track warning', () => {
         describeAudioTracks(request, { signal: controller.signal, probe }),
       ).rejects.toThrow();
     }
+  });
+});
+
+describe('silence check for fast-forward', () => {
+  const request = { file: 'a.mkv', audioThreshold: 2621, ffmpeg: 'ffmpeg', ffprobe: 'ffprobe' };
+  const check = (peaks: number[]) =>
+    requireSilentAudio(request, {
+      probe: () =>
+        Promise.resolve({ durationSeconds: 1, videos: [], audios: peaks.map((_, i) => track(i)) }),
+      measurePeaks: () => Promise.resolve(peaks),
+    });
+
+  it('accepts sources without sound and says that silent tracks are left out', async () => {
+    expect(await check([])).toEqual([]);
+    expect(await check([-Infinity, -120])).toEqual([
+      expect.stringContaining('All audio tracks (2)'),
+    ]);
+  });
+
+  it('refuses any sound, even below the threshold, and passes on failures', async () => {
+    await expect(check([-Infinity, -90.308999])).rejects.toThrow('1 (peak -90.3 dB)');
+    await expect(
+      requireSilentAudio(request, {
+        probe: () => Promise.resolve({ durationSeconds: 1, videos: [], audios: [track(0)] }),
+        measurePeaks: () => Promise.reject(new Error('decode failed')),
+      }),
+    ).rejects.toThrow('decode failed');
   });
 });

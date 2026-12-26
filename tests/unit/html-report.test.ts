@@ -30,3 +30,21 @@ it('samples at most six unique interior transitions including the outermost cuts
   expect(frames[0]).toBe(2);
   expect(frames.at(-1)).toBe(29);
 });
+
+it('shows fast-forwarded parts as such', () => {
+  const html = reportToHtml(
+    buildReport({
+      tool: { name: 'hwvac', version: '1' },
+      path: 'a.mp4',
+      totalFrames: 60,
+      timebase: { num: 30, den: 1 },
+      mode: { requested: 'motion', used: 'motion' },
+      settings: {},
+      kept: [{ start: 0, end: 20 }],
+      removedSpeed: 4,
+    }),
+  );
+  expect(html).toContain('66.7% at 4x speed · output 1.000 s');
+  expect(html).toContain('<td>Fast-forward 4x</td>');
+  expect(html).not.toContain('Removed');
+});

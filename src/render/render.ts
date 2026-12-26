@@ -20,7 +20,9 @@ export interface RenderOptions {
   readonly audioStream?: number;
   readonly fadeSeconds?: number;
   readonly signal?: AbortSignal;
-  /** Sample removed intervals of a video without audio at this integer speed. */
+  /** Write no audio track. */
+  readonly dropAudio?: boolean;
+  /** Sample removed intervals at this integer speed; needs `dropAudio` when there is audio. */
   readonly removedSpeed?: number;
   readonly hardwareEncoding?: { readonly encoder: HardwareEncoder; readonly bitrateKbps: number };
 }
@@ -109,11 +111,12 @@ export async function renderVideo(
   const audioIndex = options.audioStream ?? 0;
   if (!Number.isSafeInteger(audioIndex) || audioIndex < 0)
     throw new Error('Invalid audio stream index');
-  const audio = media.audios[audioIndex];
-  if (options.audioStream !== undefined && audio === undefined)
+  const selected = media.audios[audioIndex];
+  if (options.audioStream !== undefined && selected === undefined)
     throw new Error('Selected audio stream does not exist');
-  if (options.removedSpeed !== undefined && media.audios.length > 0)
-    throw new Error('Fast-forward currently requires a video without audio tracks');
+  const audio = options.dropAudio === true ? undefined : selected;
+  if (options.removedSpeed !== undefined && audio !== undefined)
+    throw new Error('Fast-forward cannot change the speed of audio; set dropAudio to leave it out');
   // OBS recordings often lack one or two frames, usually just before the last one. Hold the previous
   // frame there, as players and the analysis do, so frame numbers keep matching the decisions.
   const filled = timing.constantFrameRate

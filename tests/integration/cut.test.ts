@@ -152,6 +152,65 @@ describe('cut command with real tools', () => {
     );
   });
 
+  it('fast-forwards still parts of a recording with silent tracks, as the dry-run reports', async () => {
+    const source = file('silent-tracks.mkv');
+    await run(FFMPEG, [
+      '-v',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      'testsrc2=s=320x180:r=30:d=4',
+      '-f',
+      'lavfi',
+      '-i',
+      'anullsrc=r=48000:cl=stereo:d=4',
+      ...['0:v', '1:a', '1:a'].flatMap((stream) => ['-map', stream]),
+      '-pix_fmt',
+      'yuv420p',
+      '-c:v',
+      'libx264',
+      '-c:a',
+      'aac',
+      '-output_ts_offset',
+      '0.5',
+      source,
+    ]);
+    const args = ['--removed-speed', '8', '--cut', '1-3'];
+    const report = await analyzeDryRun(
+      parseDryRunArguments([source, '--dry-run', ...args, ...analysis]),
+      '0.0.0',
+    );
+    expect(report.mode.used).toBe('motion');
+    // FFmpeg subtracts the start of the file from its times, which must not shift the frames.
+    expect((await probeMedia(source, FFPROBE)).startTime).toBeGreaterThan(0.4);
+    expect(report.input.frames).toBe(120);
+    expect(report.kept[0]).toMatchObject({ start_frame: 1, end_frame: 30 }); // Frame 0 has no motion.
+    expect(report.removed).toContainEqual(expect.objectContaining({ start_frame: 30 }));
+    const result = await cut([source, ...args, '--output-dir', file('fast-out')]);
+    expect(result.err).toContain('[silent-audio-omitted]');
+    expect(result.status).toBe(0);
+    const output = join(file('fast-out'), 'silent-tracks.cut.mp4');
+    const media = await probeMedia(output, FFPROBE);
+    expect(media.audios).toHaveLength(0);
+    const frames = await probeVideoFrameCount(output, 30, 0, FFPROBE);
+    expect(frames).toBe(report.summary.output_frames);
+    expect(frames).toBeGreaterThan(report.summary.kept_frames);
+  });
+
+  it('refuses to fast-forward a source with sound', async () => {
+    const result = await cut([
+      file('tone-bursts.mp4'),
+      '--removed-speed',
+      '8',
+      '--output-dir',
+      file('sound-out'),
+    ]);
+    expect(result.status).toBe(1);
+    expect(result.err).toContain('not silent');
+    expect(await readdir(directory)).not.toContain('sound-out');
+  });
+
   it('refuses a variable-frame-rate source without leaving files', async () => {
     const result = await cut([
       file('vfr.mp4'),

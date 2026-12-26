@@ -13,6 +13,7 @@ const RENDER_FILTERS = [
   'asplit',
   'apad',
   'afade',
+  'astats',
   'concat',
 ]
   .map((name) => ` ... ${name} N->N\n`)

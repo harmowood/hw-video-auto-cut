@@ -34,7 +34,9 @@ export function reportToHtml(report: Report, images: readonly BoundaryImage[] = 
     ...report.kept.map((range) => ({ range, kept: true })),
     ...report.removed.map((range) => ({ range, kept: false })),
   ].sort((a, b) => a.range.start_frame - b.range.start_frame);
-  const state = (kept: boolean) => (kept ? 'Kept' : 'Removed');
+  const speed = report.removed_speed;
+  const other = speed === undefined ? 'Removed' : `Fast-forward ${String(speed)}x`;
+  const state = (kept: boolean) => (kept ? 'Kept' : other);
   const times = (range: TimeRange) =>
     `${range.start_seconds.toFixed(3)}–${range.end_seconds.toFixed(3)} s`;
   const bar = rows
@@ -71,8 +73,8 @@ h1,h2{line-height:1.15}p{overflow-wrap:anywhere}.timeline{display:flex;height:2r
 .gallery{display:flex;flex-wrap:wrap;gap:1rem}figure{margin:0}img{display:block;max-width:100%;height:auto}
 </style>
 <main><h1>Cut preview</h1><p>${escapeHtml(report.input.path)}</p>
-<p>Mode: ${escapeHtml(report.mode.requested)} → ${escapeHtml(report.mode.used)} · ${removedPercent.toFixed(1)}% removed</p>
-<h2>Source timeline</h2><p>Teal: kept · Red: removed</p><div class="timeline" aria-hidden="true">${bar}</div>
+<p>Mode: ${escapeHtml(report.mode.requested)} → ${escapeHtml(report.mode.used)} · ${removedPercent.toFixed(1)}% ${speed === undefined ? 'removed' : `at ${String(speed)}x speed · output ${(report.summary.output_seconds ?? 0).toFixed(3)} s`}</p>
+<h2>Source timeline</h2><p>Teal: kept · Red: ${other.toLowerCase()}</p><div class="timeline" aria-hidden="true">${bar}</div>
 ${warnings === '' ? '' : `<h2>Warnings</h2><ul>${warnings}</ul>`}
 ${thumbnails === '' ? '' : `<h2>Cut boundary previews</h2><div class="gallery">${thumbnails}</div>`}
 <h2>Intervals</h2><table><thead><tr><th>Decision</th><th>Source time</th><th>Source frames [start, end)</th></tr></thead><tbody>${table}</tbody></table>

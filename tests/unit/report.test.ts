@@ -188,6 +188,38 @@ describe('buildReport', () => {
     expect(empty.warnings).toEqual([]);
   });
 
+  it('maps fast-forwarded parts to the output without touching the kept ones', () => {
+    const report = buildReport(base({ removedSpeed: 8 }));
+    expect(report.removed_speed).toBe(8);
+    // 17 removed frames at 8x leave ceil(17 / 8) = 3 frames.
+    expect(report.removed).toEqual([
+      expect.objectContaining({
+        start_frame: 67,
+        end_frame: 84,
+        output_start_frame: 67,
+        output_end_frame: 70,
+        output_end_seconds: 2.333333,
+      }),
+    ]);
+    expect(report.kept.map((v) => [v.output_start_frame, v.output_end_frame])).toEqual([
+      [0, 67],
+      [70, 106],
+    ]);
+    expect(report.summary).toMatchObject({
+      kept_frames: 103,
+      removed_frames: 17,
+      output_frames: 106,
+      output_seconds: 3.533333,
+    });
+    const all = buildReport(base({ removedSpeed: 8, kept: [] }));
+    expect(all).toMatchObject({ status: 'all_removed', summary: { output_frames: 15 } });
+    expect(all.warnings[0]?.message).not.toContain('no video');
+    expect(() => buildReport(base({ removedSpeed: 1 }))).toThrow(/2 to 64/);
+    const cut = buildReport(base());
+    expect(cut).not.toHaveProperty('removed_speed');
+    expect(cut.removed[0]).not.toHaveProperty('output_start_frame');
+  });
+
   it('uses the exact rational timebase for 29.97 fps', () => {
     const report = buildReport(
       base({

@@ -63,6 +63,9 @@ export async function motionLevels(file: string, options: MotionOptions): Promis
     '-v',
     'info',
     '-nostats',
+    // Keep the times that ffprobe reports. By default FFmpeg subtracts the start of the file (not 0
+    // when, for example, AAC audio in MKV starts 21 ms before the video), which shifts every decision.
+    '-copyts',
     '-i',
     file,
     '-map',
