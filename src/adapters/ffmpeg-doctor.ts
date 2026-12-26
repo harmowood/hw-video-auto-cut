@@ -21,6 +21,8 @@ const REQUIRED_FILTERS = [
   'apad',
   'afade',
   'astats',
+  'atempo',
+  'volume',
   'concat',
 ];
 const REQUIRED_ENCODERS = ['libx264', 'aac'];

@@ -18,13 +18,13 @@ export interface AudioTrackDependencies {
 }
 
 export interface SilenceDependencies {
-  readonly signal?: AbortSignal;
-  readonly probe?: (file: string, ffprobe: string) => Promise<MediaInfo>;
   readonly measurePeaks?: typeof measureAudioPeaks;
 }
 
 /** Just below one 16-bit step (-90.309 dB); anything fainter counts as silence. */
 const AUDIBLE_DB = -90.31;
+/** Unorm16 peak of about -60 dB, far above what mixing and resampling could add to silence. */
+const CLEAR_SOUND = 66;
 
 /** A track title for the terminal: one short line without control or direction characters. */
 function displayTitle(title: string | undefined): string {
@@ -74,32 +74,39 @@ export function formatAudioTracks(
   return lines;
 }
 
-/**
- * Fast-forward cannot change the speed of sound yet, so allow only sources whose audio tracks are
- * all silent (OBS writes such tracks) and say that they are left out. Checked before the analysis.
- */
-export async function requireSilentAudio(
+/** The media information, or undefined when probing fails: the analysis reports that problem. */
+async function probeQuietly(
   request: AudioTrackRequest,
-  dependencies: SilenceDependencies = {},
-): Promise<string[]> {
-  const { signal, probe = probeMedia, measurePeaks = measureAudioPeaks } = dependencies;
-  const { audios } = await probe(request.file, request.ffprobe);
+  { signal, probe = probeMedia }: AudioTrackDependencies,
+): Promise<MediaInfo | undefined> {
+  let media: MediaInfo | undefined;
+  try {
+    media = await probe(request.file, request.ffprobe);
+  } catch {
+    // Reported by the analysis.
+  }
   signal?.throwIfAborted();
-  if (audios.length === 0) return [];
-  const peaks = await measurePeaks(request.file, audios.length, {
-    ffmpeg: request.ffmpeg,
-    ...(signal === undefined ? {} : { signal }),
-  });
-  const audible = peaks.flatMap((peak, index) =>
-    peak >= AUDIBLE_DB ? [`${String(index)} (peak ${peak.toFixed(1)} dB)`] : [],
-  );
-  if (audible.length > 0)
-    throw new Error(
-      `--removed-speed does not support sound yet, and these audio tracks are not silent: ${audible.join(', ')}`,
-    );
-  return [
-    `[silent-audio-omitted] All audio tracks (${String(audios.length)}) are silent; the fast-forwarded video has no audio track.`,
-  ];
+  return media;
+}
+
+/** Levels for the track list, or undefined when there is nothing to choose or measuring fails. */
+async function measureLevels(
+  request: AudioTrackRequest,
+  { audios, durationSeconds }: MediaInfo,
+  { signal, measure = measureAudioTracks }: AudioTrackDependencies,
+): Promise<AudioTrackLevel[] | undefined> {
+  if (audios.length < 2) return undefined;
+  try {
+    return await measure(request.file, audios, {
+      ffmpeg: request.ffmpeg,
+      threshold: request.audioThreshold,
+      ...(durationSeconds === undefined ? {} : { durationSeconds }),
+      ...(signal === undefined ? {} : { signal }),
+    });
+  } catch {
+    signal?.throwIfAborted();
+    return undefined;
+  }
 }
 
 /**
@@ -110,27 +117,60 @@ export async function describeAudioTracks(
   request: AudioTrackRequest,
   dependencies: AudioTrackDependencies = {},
 ): Promise<string[]> {
-  const { signal, probe = probeMedia, measure = measureAudioTracks } = dependencies;
-  let media: MediaInfo;
-  try {
-    media = await probe(request.file, request.ffprobe);
-  } catch {
-    signal?.throwIfAborted();
-    return [];
+  const media = await probeQuietly(request, dependencies);
+  if (media === undefined) return [];
+  const levels = await measureLevels(request, media, dependencies);
+  return formatAudioTracks(media.audios, levels, request.audioStream);
+}
+
+export interface FastForwardAudio {
+  readonly lines: string[];
+  /** No track has any sound, so the output needs no audio track. */
+  readonly silent: boolean;
+}
+
+/**
+ * Look at the audio before a fast-forward: a source whose tracks are all silent (OBS writes such
+ * tracks) gets no audio track; otherwise say what happens to the sound of the sped-up parts.
+ */
+export async function inspectFastForwardAudio(
+  request: AudioTrackRequest & { readonly muteRemoved?: boolean },
+  dependencies: AudioTrackDependencies & SilenceDependencies = {},
+): Promise<FastForwardAudio> {
+  const { signal, measurePeaks = measureAudioPeaks } = dependencies;
+  const media = await probeQuietly(request, dependencies);
+  if (media === undefined) return { lines: [], silent: false };
+  const { audios } = media;
+  if (audios.length === 0) return { lines: [], silent: true };
+  const levels = await measureLevels(request, media, dependencies);
+  // The levels for the list are rough, but a clear sound in them settles the question without
+  // decoding a long recording a second time.
+  if (!levels?.some(({ peak }) => peak >= CLEAR_SOUND)) {
+    let peaks: number[] | undefined;
+    try {
+      peaks = await measurePeaks(request.file, audios.length, {
+        ffmpeg: request.ffmpeg,
+        ...(signal === undefined ? {} : { signal }),
+      });
+    } catch {
+      // Without a measurement keep the sound; a real problem shows up in the analysis.
+      signal?.throwIfAborted();
+    }
+    if (peaks?.every((peak) => peak < AUDIBLE_DB))
+      return {
+        lines: [
+          `[silent-audio-omitted] All audio tracks (${String(audios.length)}) are silent; the fast-forwarded video has no audio track.`,
+        ],
+        silent: true,
+      };
   }
-  signal?.throwIfAborted();
-  const { audios, durationSeconds } = media;
-  if (audios.length < 2) return [];
-  let levels: AudioTrackLevel[] | undefined;
-  try {
-    levels = await measure(request.file, audios, {
-      ffmpeg: request.ffmpeg,
-      threshold: request.audioThreshold,
-      ...(durationSeconds === undefined ? {} : { durationSeconds }),
-      ...(signal === undefined ? {} : { signal }),
-    });
-  } catch {
-    signal?.throwIfAborted();
-  }
-  return formatAudioTracks(audios, levels, request.audioStream);
+  return {
+    lines: [
+      ...formatAudioTracks(audios, levels, request.audioStream),
+      request.muteRemoved === true
+        ? '[removed-audio] The fast-forwarded parts are muted.'
+        : '[removed-audio] The sound of the fast-forwarded parts is sped up too; --removed-audio mute silences it.',
+    ],
+    silent: false,
+  };
 }

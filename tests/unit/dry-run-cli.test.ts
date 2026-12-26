@@ -101,6 +101,16 @@ describe('dry-run arguments', () => {
     expect(parseDryRunArguments([...base, '--removed-speed', '8']).removedSpeed).toBe(8);
     for (const value of ['1', '65', '2.5', '8x', ''])
       expect(() => parseDryRunArguments([...base, '--removed-speed', value])).toThrow(UsageError);
+    const mute = ['--removed-audio', 'mute'];
+    expect(parseDryRunArguments([...base, '--removed-speed', '8', ...mute]).muteRemoved).toBe(true);
+    expect(
+      parseDryRunArguments([...base, '--removed-speed', '8', '--removed-audio', 'speed'])
+        .muteRemoved,
+    ).toBe(false);
+    expect(() => parseDryRunArguments([...base, ...mute])).toThrow(/requires --removed-speed/);
+    expect(() =>
+      parseDryRunArguments([...base, '--removed-speed', '8', '--removed-audio', 'keep']),
+    ).toThrow(/speed or mute/);
     expect(() =>
       parseDryRunArguments([...base, '--removed-speed', '8', '--report', 'edl']),
     ).toThrow(/--report edl/);
@@ -151,21 +161,19 @@ describe('dry-run command output and status', () => {
     expect(stderr.mock.calls.some(([text]) => String(text).includes('all-removed'))).toBe(true);
   });
 
-  it('checks for sound instead of listing tracks when fast-forwarding', async () => {
+  it('explains what happens to the sound when fast-forwarding', async () => {
     const stderr = vi.fn();
-    const analyze = vi.fn();
     const describeTracks = vi.fn();
     const status = await runDryRunCli(
       [...base, '--removed-speed', '8'],
       '1',
       { stdout: vi.fn(), stderr },
-      analyze,
+      () => Promise.reject(new Error('stop here')),
       describeTracks,
-      () => Promise.reject(new Error('not silent')),
+      () => Promise.resolve({ lines: ['[removed-audio] note'], silent: false }),
     );
     expect(status).toBe(1);
-    expect(stderr).toHaveBeenCalledWith('not silent\n');
-    expect(analyze).not.toHaveBeenCalled();
+    expect(stderr.mock.calls[0]).toEqual(['[removed-audio] note\n']);
     expect(describeTracks).not.toHaveBeenCalled();
   });
 

@@ -66,6 +66,16 @@ describe('buildAudioCutGraph', () => {
     expect(graph).not.toContain('afade');
   });
 
+  it('rejects a changed length that is impossible or lacks the sample rate', () => {
+    const part = { start: 0, end: 10 };
+    for (const outputFrames of [0, 11, 1.5])
+      expect(() =>
+        buildAudioCutGraph([{ ...part, outputFrames }], tb30, { sampleRate: 48000 }),
+      ).toThrow(/output length/);
+    expect(() => buildAudioCutGraph([{ ...part, outputFrames: 2 }], tb30)).toThrow(/sample rate/);
+    expect(() => buildAudioCutGraph([{ ...part, muted: true }], tb30)).toThrow(/sample rate/);
+  });
+
   it('rejects invalid fade lengths and intervals', () => {
     expect(() => buildAudioCutGraph([{ start: 0, end: 1 }], tb30, { fadeSeconds: -1 })).toThrow();
     expect(() =>

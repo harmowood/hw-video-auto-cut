@@ -5,7 +5,6 @@ import { probeMedia, probeVideoTiming } from '../adapters/ffprobe.js';
 import { runCapture } from '../adapters/process.js';
 import type { Interval } from '../core/intervals.js';
 import type { Rational } from '../core/timebase.js';
-import { buildFastForwardGraph } from './fast-forward.js';
 import { buildRenderGraph } from './graph.js';
 import { publishExclusive } from './publish.js';
 
@@ -22,8 +21,10 @@ export interface RenderOptions {
   readonly signal?: AbortSignal;
   /** Write no audio track. */
   readonly dropAudio?: boolean;
-  /** Sample removed intervals at this integer speed; needs `dropAudio` when there is audio. */
+  /** Fast-forward removed intervals at this integer speed instead of cutting them. */
   readonly removedSpeed?: number;
+  /** Silence the fast-forwarded intervals instead of speeding up their sound. */
+  readonly muteRemoved?: boolean;
   readonly hardwareEncoding?: { readonly encoder: HardwareEncoder; readonly bitrateKbps: number };
 }
 
@@ -115,8 +116,6 @@ export async function renderVideo(
   if (options.audioStream !== undefined && selected === undefined)
     throw new Error('Selected audio stream does not exist');
   const audio = options.dropAudio === true ? undefined : selected;
-  if (options.removedSpeed !== undefined && audio !== undefined)
-    throw new Error('Fast-forward cannot change the speed of audio; set dropAudio to leave it out');
   // OBS recordings often lack one or two frames, usually just before the last one. Hold the previous
   // frame there, as players and the analysis do, so frame numbers keep matching the decisions.
   const filled = timing.constantFrameRate
@@ -125,32 +124,22 @@ export async function renderVideo(
         label: '[vfilled]',
         graph: `[0:v:0]setpts=PTS-STARTPTS,fps=fps=${String(options.timebase.num)}/${String(options.timebase.den)}:round=near[vfilled];`,
       };
-  const fastForward =
-    options.removedSpeed === undefined
-      ? undefined
-      : buildFastForwardGraph(
-          intervals,
-          options.totalFrames,
-          options.timebase,
-          options.removedSpeed,
-          filled?.label,
-        );
-  const graph =
-    fastForward ??
-    buildRenderGraph(intervals, options.timebase, {
-      totalFrames: options.totalFrames,
-      ...(filled === undefined ? {} : { videoInput: filled.label }),
-      ...(options.fadeSeconds === undefined ? {} : { fadeSeconds: options.fadeSeconds }),
-      ...(audio === undefined
-        ? {}
-        : {
-            audio: {
-              index: audioIndex,
-              offsetSeconds: audio.startTime - video.startTime,
-              sampleRate: audio.sampleRate,
-            },
-          }),
-    });
+  const graph = buildRenderGraph(intervals, options.timebase, {
+    totalFrames: options.totalFrames,
+    ...(filled === undefined ? {} : { videoInput: filled.label }),
+    ...(options.fadeSeconds === undefined ? {} : { fadeSeconds: options.fadeSeconds }),
+    ...(options.removedSpeed === undefined ? {} : { removedSpeed: options.removedSpeed }),
+    muteRemoved: options.muteRemoved ?? false,
+    ...(audio === undefined
+      ? {}
+      : {
+          audio: {
+            index: audioIndex,
+            offsetSeconds: audio.startTime - video.startTime,
+            sampleRate: audio.sampleRate,
+          },
+        }),
+  });
   options.signal?.throwIfAborted();
   const temporaryDirectory = await mkdtemp(join(outputParent, '.hwvac-'));
   const temporary = join(temporaryDirectory, 'output.mp4');
@@ -211,7 +200,7 @@ export async function renderVideo(
       throw new Error('Output stream validation failed');
     const outTiming = await probeVideoTiming(temporary, fps, outVideo.startTime, options.ffprobe);
     const keptFrames = intervals.reduce((sum, interval) => sum + interval.end - interval.start, 0);
-    const outputFrames = fastForward?.outputFrames ?? keptFrames;
+    const { outputFrames, speedSegments } = graph;
     if (!outTiming.constantFrameRate || outTiming.frameCount !== outputFrames)
       throw new Error('Output frame count validation failed');
     // Decode the completed file before publishing, including the selected audio.
@@ -230,7 +219,7 @@ export async function renderVideo(
       keptFrames,
       outputFrames,
       filledFrames: timing.missingFrames,
-      ...(fastForward === undefined ? {} : { speedSegments: fastForward.segments }),
+      ...(speedSegments === undefined ? {} : { speedSegments }),
       audioStream: audio?.index,
       allKept: keptFrames === options.totalFrames,
     };

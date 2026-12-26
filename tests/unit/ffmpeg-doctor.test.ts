@@ -14,6 +14,8 @@ const RENDER_FILTERS = [
   'apad',
   'afade',
   'astats',
+  'atempo',
+  'volume',
   'concat',
 ]
   .map((name) => ` ... ${name} N->N\n`)

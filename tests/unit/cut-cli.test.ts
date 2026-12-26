@@ -63,13 +63,13 @@ describe('cut command', () => {
     };
   });
   const describeTracks = vi.fn(() => Promise.resolve<string[]>([]));
-  const checkSilence = vi.fn(() => Promise.resolve<string[]>([]));
+  const inspectAudio = vi.fn(() => Promise.resolve({ lines: ['[note]'], silent: true }));
   const run = (args: string[], signal?: AbortSignal) =>
     runCutCli([...args, ...thresholds], '1', io, {
       analyze,
       render,
       describeTracks,
-      checkSilence,
+      inspectAudio,
       ...(signal === undefined ? {} : { signal }),
     });
 
@@ -141,11 +141,18 @@ describe('cut command', () => {
     expect(describeTracks).not.toHaveBeenCalled();
   });
 
-  it('refuses to fast-forward a video with sound before the analysis', async () => {
-    checkSilence.mockRejectedValueOnce(new Error('not silent'));
-    expect(await run([join(directory, 'a.mp4'), '--removed-speed', '8'])).toBe(1);
-    expect(err.join('')).toContain('not silent');
-    expect(analyze).not.toHaveBeenCalled();
+  it('keeps the sound of a fast-forwarded video, muted on request', async () => {
+    inspectAudio.mockResolvedValue({ lines: ['[note]'], silent: false });
+    const args = ['--removed-speed', '8', '--removed-audio'];
+    for (const [index, sound] of ['mute', 'speed'].entries()) {
+      const output = join(directory, sound);
+      const file = join(directory, 'a.mp4');
+      expect(await run([file, ...args, sound, '--output-dir', output])).toBe(0);
+      expect(render.mock.calls[index]).toContainEqual(
+        expect.objectContaining({ dropAudio: false, muteRemoved: sound === 'mute' }),
+      );
+    }
+    expect(err.join('')).toContain('[note]');
   });
 
   it('describes the audio tracks before the analysis', async () => {
