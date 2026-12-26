@@ -119,7 +119,7 @@ describe('audio before a fast-forward', () => {
             videos: [],
             audios: Array.from({ length: count }, (_, i) => track(i)),
           }),
-        measure: () => Promise.resolve([level(0, 0, 0), level(1, 9000, 0.5)]),
+        measure: () => Promise.resolve([level(0, 0, 0), level(1, 5, 0)]),
         measurePeaks: () =>
           peaks instanceof Error ? Promise.reject(peaks) : Promise.resolve(peaks),
       },
@@ -139,6 +139,43 @@ describe('audio before a fast-forward', () => {
     expect(sped.lines[0]).toContain('[audio-tracks]');
     expect(sped.lines.at(-1)).toContain('sped up');
     expect((await inspect([-Infinity, -3], true)).lines.at(-1)).toContain('muted');
+  });
+
+  it('decodes a source with a clear sound only once', async () => {
+    const probe = vi.fn(() =>
+      Promise.resolve({ videos: [], durationSeconds: 1, audios: [track(0), track(1)] }),
+    );
+    const measurePeaks = vi.fn(() => Promise.resolve([-Infinity, -120]));
+    const run = (peak: number) =>
+      inspectFastForwardAudio(
+        { file: 'a.mkv', audioThreshold: 2621, ffmpeg: 'f', ffprobe: 'p' },
+        {
+          probe,
+          measure: () => Promise.resolve([level(0, 0, 0), level(1, peak, 0)]),
+          measurePeaks,
+        },
+      );
+    expect((await run(9000)).silent).toBe(false);
+    expect(probe).toHaveBeenCalledTimes(1);
+    expect(measurePeaks).not.toHaveBeenCalled();
+    // A trace that mixing or resampling could have added does not count as sound by itself.
+    expect((await run(5)).silent).toBe(true);
+    expect(measurePeaks).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves a probing problem to the analysis', async () => {
+    expect(
+      await inspectFastForwardAudio(
+        { file: 'a.mkv', audioThreshold: 2621, ffmpeg: 'f', ffprobe: 'p' },
+        { probe: () => Promise.reject(new Error('broken')) },
+      ),
+    ).toEqual({ lines: [], silent: false });
+  });
+
+  it('says only what happens to the sound of a single track', async () => {
+    expect((await inspect([-3], false, 1)).lines).toEqual([
+      expect.stringContaining('[removed-audio]'),
+    ]);
   });
 
   it('keeps the sound when it cannot be measured', async () => {

@@ -103,6 +103,10 @@ describe('dry-run arguments', () => {
       expect(() => parseDryRunArguments([...base, '--removed-speed', value])).toThrow(UsageError);
     const mute = ['--removed-audio', 'mute'];
     expect(parseDryRunArguments([...base, '--removed-speed', '8', ...mute]).muteRemoved).toBe(true);
+    expect(
+      parseDryRunArguments([...base, '--removed-speed', '8', '--removed-audio', 'speed'])
+        .muteRemoved,
+    ).toBe(false);
     expect(() => parseDryRunArguments([...base, ...mute])).toThrow(/requires --removed-speed/);
     expect(() =>
       parseDryRunArguments([...base, '--removed-speed', '8', '--removed-audio', 'keep']),

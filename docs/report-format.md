@@ -22,7 +22,7 @@ The JSON report describes what was analyzed and which parts are kept or removed 
 | `input` | `path` as given on the command line, `frames` analyzed, and `duration_seconds` |
 | `timebase` | `num` / `den` (exact rational) and `fps` (the same as a float, for reading) |
 | `mode` | `requested` (for example `auto`) and `used` (what was actually applied, for example `combined`) |
-| `settings` | The resolved settings as `name: value`: thresholds, margins and minimum durations in frames, region, and so on. Values are strings, numbers, booleans, or `null` |
+| `settings` | The resolved settings as `name: value`: thresholds, margins and minimum durations in frames, region, and so on. Values are strings, numbers, booleans, or `null`. With `--removed-speed`, `removed_audio` is `speed` or `mute` |
 | `status` | `ok`; `all_kept` (nothing would be cut); `all_removed` (nothing is kept, so no video is written unless `removed_speed` is present) |
 | `removed_speed` | Only with `--removed-speed`: the removed segments are shown at this speed instead of being cut |
 | `summary` | `kept_frames`, `removed_frames`, `kept_seconds`, `removed_seconds`, `kept_ratio` (0..1), `kept_segments`, `removed_segments`; with `removed_speed` also `output_frames`, `output_seconds` |
@@ -129,7 +129,7 @@ JSON レポートは、何を解析し、どの部分を残し、どの部分を
 | `input` | コマンドラインで指定された `path`、解析した `frames`、`duration_seconds` |
 | `timebase` | `num` / `den`(正確な有理数)と、読むための `fps`(浮動小数) |
 | `mode` | `requested`(たとえば `auto`)と `used`(実際に使ったもの。たとえば `combined`) |
-| `settings` | 解決後の設定を `名前: 値` で。閾値、フレーム単位の余白・最小区間、領域など。値は、文字列・数値・真偽値・`null` |
+| `settings` | 解決後の設定を `名前: 値` で。閾値、フレーム単位の余白・最小区間、領域など。値は、文字列・数値・真偽値・`null`。`--removed-speed` の指定時は、`removed_audio` が `speed` か `mute` |
 | `status` | `ok`、`all_kept`(何も切らない)、`all_removed`(何も残らない。`removed_speed` がなければ、動画は書かない) |
 | `removed_speed` | `--removed-speed` の指定時だけ: 除外する区間を、カットせずにこの倍率で見せる |
 | `summary` | `kept_frames`、`removed_frames`、`kept_seconds`、`removed_seconds`、`kept_ratio`(0〜1)、`kept_segments`、`removed_segments`。`removed_speed` があれば `output_frames`、`output_seconds` も |

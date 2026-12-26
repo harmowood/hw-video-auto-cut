@@ -23,6 +23,8 @@ export interface SilenceDependencies {
 
 /** Just below one 16-bit step (-90.309 dB); anything fainter counts as silence. */
 const AUDIBLE_DB = -90.31;
+/** Unorm16 peak of about -60 dB, far above what mixing and resampling could add to silence. */
+const CLEAR_SOUND = 66;
 
 /** A track title for the terminal: one short line without control or direction characters. */
 function displayTitle(title: string | undefined): string {
@@ -72,6 +74,41 @@ export function formatAudioTracks(
   return lines;
 }
 
+/** The media information, or undefined when probing fails: the analysis reports that problem. */
+async function probeQuietly(
+  request: AudioTrackRequest,
+  { signal, probe = probeMedia }: AudioTrackDependencies,
+): Promise<MediaInfo | undefined> {
+  let media: MediaInfo | undefined;
+  try {
+    media = await probe(request.file, request.ffprobe);
+  } catch {
+    // Reported by the analysis.
+  }
+  signal?.throwIfAborted();
+  return media;
+}
+
+/** Levels for the track list, or undefined when there is nothing to choose or measuring fails. */
+async function measureLevels(
+  request: AudioTrackRequest,
+  { audios, durationSeconds }: MediaInfo,
+  { signal, measure = measureAudioTracks }: AudioTrackDependencies,
+): Promise<AudioTrackLevel[] | undefined> {
+  if (audios.length < 2) return undefined;
+  try {
+    return await measure(request.file, audios, {
+      ffmpeg: request.ffmpeg,
+      threshold: request.audioThreshold,
+      ...(durationSeconds === undefined ? {} : { durationSeconds }),
+      ...(signal === undefined ? {} : { signal }),
+    });
+  } catch {
+    signal?.throwIfAborted();
+    return undefined;
+  }
+}
+
 /**
  * Describe the audio tracks before a long analysis, so a wrong choice is noticed early. This is
  * only advice: when probing or measuring fails, the analysis itself reports the real problem.
@@ -80,29 +117,10 @@ export async function describeAudioTracks(
   request: AudioTrackRequest,
   dependencies: AudioTrackDependencies = {},
 ): Promise<string[]> {
-  const { signal, probe = probeMedia, measure = measureAudioTracks } = dependencies;
-  let media: MediaInfo;
-  try {
-    media = await probe(request.file, request.ffprobe);
-  } catch {
-    signal?.throwIfAborted();
-    return [];
-  }
-  signal?.throwIfAborted();
-  const { audios, durationSeconds } = media;
-  if (audios.length < 2) return [];
-  let levels: AudioTrackLevel[] | undefined;
-  try {
-    levels = await measure(request.file, audios, {
-      ffmpeg: request.ffmpeg,
-      threshold: request.audioThreshold,
-      ...(durationSeconds === undefined ? {} : { durationSeconds }),
-      ...(signal === undefined ? {} : { signal }),
-    });
-  } catch {
-    signal?.throwIfAborted();
-  }
-  return formatAudioTracks(audios, levels, request.audioStream);
+  const media = await probeQuietly(request, dependencies);
+  if (media === undefined) return [];
+  const levels = await measureLevels(request, media, dependencies);
+  return formatAudioTracks(media.audios, levels, request.audioStream);
 }
 
 export interface FastForwardAudio {
@@ -119,30 +137,36 @@ export async function inspectFastForwardAudio(
   request: AudioTrackRequest & { readonly muteRemoved?: boolean },
   dependencies: AudioTrackDependencies & SilenceDependencies = {},
 ): Promise<FastForwardAudio> {
-  const { signal, probe = probeMedia, measurePeaks = measureAudioPeaks } = dependencies;
-  const { audios } = await probe(request.file, request.ffprobe);
-  signal?.throwIfAborted();
+  const { signal, measurePeaks = measureAudioPeaks } = dependencies;
+  const media = await probeQuietly(request, dependencies);
+  if (media === undefined) return { lines: [], silent: false };
+  const { audios } = media;
   if (audios.length === 0) return { lines: [], silent: true };
-  let peaks: number[] | undefined;
-  try {
-    peaks = await measurePeaks(request.file, audios.length, {
-      ffmpeg: request.ffmpeg,
-      ...(signal === undefined ? {} : { signal }),
-    });
-  } catch {
-    // Without a measurement keep the sound; a real problem shows up in the analysis.
-    signal?.throwIfAborted();
+  const levels = await measureLevels(request, media, dependencies);
+  // The levels for the list are rough, but a clear sound in them settles the question without
+  // decoding a long recording a second time.
+  if (!levels?.some(({ peak }) => peak >= CLEAR_SOUND)) {
+    let peaks: number[] | undefined;
+    try {
+      peaks = await measurePeaks(request.file, audios.length, {
+        ffmpeg: request.ffmpeg,
+        ...(signal === undefined ? {} : { signal }),
+      });
+    } catch {
+      // Without a measurement keep the sound; a real problem shows up in the analysis.
+      signal?.throwIfAborted();
+    }
+    if (peaks?.every((peak) => peak < AUDIBLE_DB))
+      return {
+        lines: [
+          `[silent-audio-omitted] All audio tracks (${String(audios.length)}) are silent; the fast-forwarded video has no audio track.`,
+        ],
+        silent: true,
+      };
   }
-  if (peaks?.every((peak) => peak < AUDIBLE_DB))
-    return {
-      lines: [
-        `[silent-audio-omitted] All audio tracks (${String(audios.length)}) are silent; the fast-forwarded video has no audio track.`,
-      ],
-      silent: true,
-    };
   return {
     lines: [
-      ...(await describeAudioTracks(request, dependencies)),
+      ...formatAudioTracks(audios, levels, request.audioStream),
       request.muteRemoved === true
         ? '[removed-audio] The fast-forwarded parts are muted.'
         : '[removed-audio] The sound of the fast-forwarded parts is sped up too; --removed-audio mute silences it.',

@@ -38,6 +38,8 @@ export function buildRenderGraph(
   )
     throw new Error('Invalid timebase');
   validateIntervals(intervals, options.totalFrames);
+  if (options.muteRemoved === true && options.removedSpeed === undefined)
+    throw new Error('Muting the removed parts needs a fast-forward speed');
   const fastForward =
     options.removedSpeed === undefined
       ? undefined

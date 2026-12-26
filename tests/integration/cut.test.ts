@@ -213,6 +213,25 @@ describe('cut command with real tools', () => {
     expect(await probeVideoFrameCount(output, 30, 0, FFPROBE)).toBe(report.summary.output_frames);
   });
 
+  it('mutes the fast-forwarded parts of a chosen track among several', async () => {
+    const source = file('two-tracks.mkv');
+    await run(FFMPEG, [
+      ...['-v', 'error', '-i', file('tone-bursts.mp4'), '-f', 'lavfi', '-i'],
+      ...['anullsrc=r=48000:cl=stereo', '-map', '0:v', '-map', '1:a', '-map', '0:a'],
+      ...['-shortest', '-c:v', 'copy', '-c:a', 'pcm_s16le', source],
+    ]);
+    const args = [source, '--mode', 'audio', '--audio-stream', '1', '--removed-speed', '8'];
+    const result = await cut([
+      ...args,
+      ...['--removed-audio', 'mute', '--output-dir', file('mute-out')],
+    ]);
+    expect(result).toMatchObject({ status: 0 });
+    expect(result.err).toContain('* 1');
+    expect(result.err).toContain('[removed-audio] The fast-forwarded parts are muted.');
+    const media = await probeMedia(join(file('mute-out'), 'two-tracks.cut.mp4'), FFPROBE);
+    expect(media.audios).toHaveLength(1);
+  });
+
   it('refuses a variable-frame-rate source without leaving files', async () => {
     const result = await cut([
       file('vfr.mp4'),

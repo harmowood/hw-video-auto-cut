@@ -65,6 +65,32 @@ describe('render graph', () => {
     expect(muted).not.toContain('atempo');
     expect(muted).toContain('atrim=end_sample=12800,volume=0[a1]');
     expect(muted.match(/volume=0/g)).toHaveLength(2);
+    expect(() => buildRenderGraph(intervals, tb, { totalFrames: 130, muteRemoved: true })).toThrow(
+      /fast-forward speed/,
+    );
+  });
+
+  it('handles the slowest and fastest speeds, single frames and an entirely removed source', () => {
+    const audio = { index: 0, offsetSeconds: 0, sampleRate: 48000 };
+    const build = (removedSpeed: number, end = 100, muteRemoved = false) =>
+      buildRenderGraph([{ start: 0, end }], tb, {
+        totalFrames: 228,
+        audio,
+        removedSpeed,
+        muteRemoved,
+      });
+    expect(build(2)).toMatchObject({ outputFrames: 164 });
+    expect(build(2).graph).toContain('atrim=end=4.266666667,atempo=2.000000000,apad');
+    expect(build(64)).toMatchObject({ outputFrames: 102 });
+    expect(build(64).graph.match(/atempo=/g)).toHaveLength(6);
+    for (const speed of [1, 65, 2.5]) expect(() => build(speed)).toThrow();
+    // One removed frame keeps its length, so only muting changes its sound.
+    expect(build(8, 227).graph).not.toContain('atempo');
+    expect(build(8, 227, true).graph.match(/volume=0/g)).toHaveLength(1);
+    const all = buildRenderGraph([], tb, { totalFrames: 120, audio, removedSpeed: 8 });
+    expect(all.outputFrames).toBe(15);
+    expect(all.graph).toContain('atrim=end_sample=24000');
+    expect(all.graph).not.toContain('afade');
   });
 
   it('trims audio that starts earlier than video', () => {
