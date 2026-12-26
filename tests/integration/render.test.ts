@@ -290,13 +290,51 @@ describe('safe video rendering', () => {
       removedSpeed: 8,
     });
     expect(allFast.outputFrames).toBe(15);
-    await expect(
-      renderVideo(file('tone-bursts.mp4'), file('fast-av.mp4'), kept, {
-        ...options,
-        removedSpeed: 8,
-      }),
-    ).rejects.toThrow('speed of audio');
     await clean();
+  });
+
+  it.each([
+    { sound: 'sped up with its pitch', muteRemoved: false },
+    { sound: 'muted', muteRemoved: true },
+  ])('fast-forwards sound: $sound', async ({ muteRemoved }) => {
+    // 500 Hz in the kept parts, a louder 1000 Hz in the 2 seconds between them.
+    const source = file(`fast-sound-${String(muteRemoved)}.mkv`);
+    const output = file(`fast-sound-${String(muteRemoved)}.mp4`);
+    await run(FFMPEG, [
+      ...['-v', 'error', '-f', 'lavfi', '-i', 'testsrc2=s=64x64:r=30:d=4', '-f', 'lavfi', '-i'],
+      "aevalsrc='if(between(t,1,3),0.6*sin(2*PI*1000*t),0.2*sin(2*PI*500*t))':s=48000:d=4",
+      ...['-pix_fmt', 'yuv420p', '-c:v', 'libx264', '-c:a', 'pcm_s16le', source],
+    ]);
+    const result = await renderVideo(source, output, kept, {
+      ...options,
+      removedSpeed: 4,
+      muteRemoved,
+    });
+    expect(result.outputFrames).toBe(75);
+    const raw = file(`fast-sound-${String(muteRemoved)}.raw`);
+    await run(FFMPEG, ['-v', 'error', '-i', output, '-f', 's16le', '-ac', '1', raw]);
+    const bytes = await readFile(raw);
+    const samples = new Int16Array(bytes.buffer, bytes.byteOffset, Math.floor(bytes.length / 2));
+    // Frequency from sign changes and peak, away from the joins at 1 s and 1.5 s.
+    const measure = (from: number, to: number) => {
+      const part = samples.slice(from * 48000, to * 48000);
+      const changes = part.filter((value, i) => i > 0 && value >= 0 !== (part[i - 1] ?? 0) >= 0);
+      const peak = part.reduce((max, value) => Math.max(max, Math.abs(value)), 0) / 32768;
+      return { hz: changes.length / 2 / (to - from), peak };
+    };
+    for (const [from, to] of [
+      [0.2, 0.9],
+      [1.6, 2.3],
+    ] as const) {
+      expect(Math.abs(measure(from, to).hz - 500)).toBeLessThan(10);
+      expect(measure(from, to).peak).toBeCloseTo(0.2, 1);
+    }
+    const fast = measure(1.05, 1.45);
+    if (muteRemoved) expect(fast.peak).toBeLessThan(0.01);
+    else {
+      expect(Math.abs(fast.hz - 1000)).toBeLessThan(40);
+      expect(fast.peak).toBeGreaterThan(0.4);
+    }
   });
 
   it('samples the expected source frames across both speed transitions', async () => {
@@ -463,6 +501,13 @@ describe('safe video rendering', () => {
       period: 15,
       keptPerPeriod: 8,
     },
+    {
+      name: '30000/1001 fps, 44.1 kHz, fast-forward between the kept parts',
+      num: 30000,
+      den: 1001,
+      sampleRate: 44100,
+      removedSpeed: 8,
+    },
   ])(
     'keeps audio and video together over many cuts in an MKV ($name)',
     async ({
@@ -474,14 +519,18 @@ describe('safe video rendering', () => {
       count = 140,
       period = 37,
       keptPerPeriod = 26,
+      removedSpeed,
     }) => {
+      const outputPerPeriod =
+        keptPerPeriod +
+        (removedSpeed === undefined ? 0 : Math.ceil((period - keptPerPeriod) / removedSpeed));
       const totalFrames = count * period;
       const seconds = (frame: number) => (frame * den) / num;
       // White picture and tone start together in the second-last kept interval, where any drift has
       // piled up. The audio then ends before the last interval, which must be padded with silence.
       const marker = (count - 2) * period + 4;
       const audioEnd = (count - 2) * period + keptPerPeriod;
-      const id = `${String(sampleRate)}-${String(audioDelay)}`;
+      const id = `${String(sampleRate)}-${String(audioDelay)}-${String(removedSpeed)}`;
       const source = file(`mkv-sync-${id}.mkv`);
       const output = file(`mkv-sync-${id}.mp4`);
       await run(FFMPEG, [
@@ -520,11 +569,12 @@ describe('safe video rendering', () => {
         timebase: { num, den },
         totalFrames,
         fadeSeconds: 0,
+        ...(removedSpeed === undefined ? {} : { removedSpeed }),
       });
-      expect(result.outputFrames).toBe(count * keptPerPeriod);
+      expect(result.outputFrames).toBe(count * outputPerPeriod);
       expect(result.filledFrames).toBe(missingFrame < 0 ? 0 : 1);
 
-      const expectedFrame = (count - 2) * keptPerPeriod + 4;
+      const expectedFrame = (count - 2) * outputPerPeriod + 4;
       const pixels = join(directory, `mkv-sync-${id}.gray`);
       await run(FFMPEG, [
         '-v',
@@ -551,7 +601,7 @@ describe('safe video rendering', () => {
       const onset = levels.findIndex((value) => value > peak / 2);
       expect(Math.abs(onset - seconds(expectedFrame) * 1000)).toBeLessThanOrEqual(3);
       // Silence fills the last interval; AAC may add up to one block of 1024 samples.
-      const missingAudio = seconds(count * keptPerPeriod) * 1000 - levels.length;
+      const missingAudio = seconds(count * outputPerPeriod) * 1000 - levels.length;
       expect(missingAudio).toBeLessThanOrEqual(1);
       expect(missingAudio).toBeGreaterThanOrEqual(-(1024 / sampleRate) * 1000 - 1);
     },

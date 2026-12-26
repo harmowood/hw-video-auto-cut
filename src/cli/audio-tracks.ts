@@ -18,8 +18,6 @@ export interface AudioTrackDependencies {
 }
 
 export interface SilenceDependencies {
-  readonly signal?: AbortSignal;
-  readonly probe?: (file: string, ffprobe: string) => Promise<MediaInfo>;
   readonly measurePeaks?: typeof measureAudioPeaks;
 }
 
@@ -75,34 +73,6 @@ export function formatAudioTracks(
 }
 
 /**
- * Fast-forward cannot change the speed of sound yet, so allow only sources whose audio tracks are
- * all silent (OBS writes such tracks) and say that they are left out. Checked before the analysis.
- */
-export async function requireSilentAudio(
-  request: AudioTrackRequest,
-  dependencies: SilenceDependencies = {},
-): Promise<string[]> {
-  const { signal, probe = probeMedia, measurePeaks = measureAudioPeaks } = dependencies;
-  const { audios } = await probe(request.file, request.ffprobe);
-  signal?.throwIfAborted();
-  if (audios.length === 0) return [];
-  const peaks = await measurePeaks(request.file, audios.length, {
-    ffmpeg: request.ffmpeg,
-    ...(signal === undefined ? {} : { signal }),
-  });
-  const audible = peaks.flatMap((peak, index) =>
-    peak >= AUDIBLE_DB ? [`${String(index)} (peak ${peak.toFixed(1)} dB)`] : [],
-  );
-  if (audible.length > 0)
-    throw new Error(
-      `--removed-speed does not support sound yet, and these audio tracks are not silent: ${audible.join(', ')}`,
-    );
-  return [
-    `[silent-audio-omitted] All audio tracks (${String(audios.length)}) are silent; the fast-forwarded video has no audio track.`,
-  ];
-}
-
-/**
  * Describe the audio tracks before a long analysis, so a wrong choice is noticed early. This is
  * only advice: when probing or measuring fails, the analysis itself reports the real problem.
  */
@@ -133,4 +103,50 @@ export async function describeAudioTracks(
     signal?.throwIfAborted();
   }
   return formatAudioTracks(audios, levels, request.audioStream);
+}
+
+export interface FastForwardAudio {
+  readonly lines: string[];
+  /** No track has any sound, so the output needs no audio track. */
+  readonly silent: boolean;
+}
+
+/**
+ * Look at the audio before a fast-forward: a source whose tracks are all silent (OBS writes such
+ * tracks) gets no audio track; otherwise say what happens to the sound of the sped-up parts.
+ */
+export async function inspectFastForwardAudio(
+  request: AudioTrackRequest & { readonly muteRemoved?: boolean },
+  dependencies: AudioTrackDependencies & SilenceDependencies = {},
+): Promise<FastForwardAudio> {
+  const { signal, probe = probeMedia, measurePeaks = measureAudioPeaks } = dependencies;
+  const { audios } = await probe(request.file, request.ffprobe);
+  signal?.throwIfAborted();
+  if (audios.length === 0) return { lines: [], silent: true };
+  let peaks: number[] | undefined;
+  try {
+    peaks = await measurePeaks(request.file, audios.length, {
+      ffmpeg: request.ffmpeg,
+      ...(signal === undefined ? {} : { signal }),
+    });
+  } catch {
+    // Without a measurement keep the sound; a real problem shows up in the analysis.
+    signal?.throwIfAborted();
+  }
+  if (peaks?.every((peak) => peak < AUDIBLE_DB))
+    return {
+      lines: [
+        `[silent-audio-omitted] All audio tracks (${String(audios.length)}) are silent; the fast-forwarded video has no audio track.`,
+      ],
+      silent: true,
+    };
+  return {
+    lines: [
+      ...(await describeAudioTracks(request, dependencies)),
+      request.muteRemoved === true
+        ? '[removed-audio] The fast-forwarded parts are muted.'
+        : '[removed-audio] The sound of the fast-forwarded parts is sped up too; --removed-audio mute silences it.',
+    ],
+    silent: false,
+  };
 }

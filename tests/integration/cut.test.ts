@@ -198,17 +198,19 @@ describe('cut command with real tools', () => {
     expect(frames).toBeGreaterThan(report.summary.kept_frames);
   });
 
-  it('refuses to fast-forward a source with sound', async () => {
-    const result = await cut([
-      file('tone-bursts.mp4'),
-      '--removed-speed',
-      '8',
-      '--output-dir',
-      file('sound-out'),
-    ]);
-    expect(result.status).toBe(1);
-    expect(result.err).toContain('not silent');
-    expect(await readdir(directory)).not.toContain('sound-out');
+  it('fast-forwards a source with sound and keeps its audio track', async () => {
+    const args = [file('tone-bursts.mp4'), '--mode', 'audio', '--removed-speed', '8'];
+    const report = await analyzeDryRun(
+      parseDryRunArguments([...args, '--dry-run', ...analysis]),
+      '0.0.0',
+    );
+    expect(report.settings['removed_audio']).toBe('speed');
+    const result = await cut([...args, '--output-dir', file('sound-out')]);
+    expect(result).toMatchObject({ status: 0 });
+    expect(result.err).toContain('[removed-audio]');
+    const output = join(file('sound-out'), 'tone-bursts.cut.mp4');
+    expect((await probeMedia(output, FFPROBE)).audios).toHaveLength(1);
+    expect(await probeVideoFrameCount(output, 30, 0, FFPROBE)).toBe(report.summary.output_frames);
   });
 
   it('refuses a variable-frame-rate source without leaving files', async () => {

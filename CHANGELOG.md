@@ -10,7 +10,7 @@ Follows the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format and 
 
 #### Added
 
-- `--removed-speed <2-64>` fast-forwards the removed parts of silent videos instead of cutting them, in the cut command and in dry-run reports ([cutting.md](docs/cutting.md); #43; sound is not supported yet).
+- `--removed-speed <2-64>` fast-forwards the removed parts instead of cutting them, in the cut command and in dry-run reports. Their sound is sped up with its pitch unchanged, or silenced with `--removed-audio mute` ([cutting.md](docs/cutting.md); #43).
 
 - Sources with several audio tracks get a list of names, peak levels, share of time above the audio threshold and identical or silent tracks, before cutting and in dry-run (#5, #16).
 
@@ -69,7 +69,7 @@ Follows the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format and 
 
 #### Added
 
-- `--removed-speed <2〜64>` で、無音の動画の除外部分を、カットせずに早送りで残す。カットのコマンドと dry-run のレポートに対応([cutting.md](docs/cutting.md)。#43。音声付きは未対応)。
+- `--removed-speed <2〜64>` で、除外部分を、カットせずに早送りで残す。カットのコマンドと dry-run のレポートに対応。その部分の音は高さを変えずに速くし、`--removed-audio mute` で無音にもできる([cutting.md](docs/cutting.md)。#43)。
 
 - 音声トラックが複数ある動画では、カットの前と dry-run で、各トラックの名前、最大音量、音声の閾値を超える時間の割合、同じ中身・無音のトラックを一覧表示する(#5、#16)。
 

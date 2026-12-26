@@ -31,13 +31,14 @@ Input must be SDR yuv420p with a constant frame rate; see [rendering.md](renderi
 
 ### Fast-forward instead of cutting
 
-`--removed-speed 8` keeps the removed parts and plays them 8 times faster (any integer from 2 to 64), so the flow of a silent work recording stays visible (#43):
+`--removed-speed 8` keeps the removed parts and plays them 8 times faster (any integer from 2 to 64), so the flow of a recording stays visible (#43):
 
 ```sh
 node dist/cli/index.js work.mkv --mode motion --motion-threshold 0.02 --audio-threshold 0.04 --margin-before 0.5s --margin-after 0.5s --removed-speed 8
 ```
 
-- Only silent videos are supported: no audio track, or tracks that are all silent, as OBS writes for unused ones. Silent tracks are left out of the output, with a note. A source with any sound is refused before the analysis; changing the speed of sound is remaining #43 work. Every sample of every track is checked; only sound fainter than one 16-bit step (about -90 dB) counts as silence.
+- The sound of these parts is sped up as well, with its pitch unchanged. `--removed-audio mute` silences them instead, which suits videos where fast game sound or music would be distracting. Kept parts sound the same either way.
+- When every audio track is silent, as OBS writes for unused ones, the output gets no audio track, and a note says so. Every sample of every track is checked; only sound fainter than one 16-bit step (about -90 dB) counts as silence.
 - Every Nth frame is shown and the frame rate stays the same. Parts shorter than N frames still show their first frame.
 - If nothing would be kept, the whole video is fast-forwarded instead of being refused.
 - `--dry-run` accepts the option too and reports the output times. It cannot be combined with `--report edl`.
@@ -77,13 +78,14 @@ node dist/cli/index.js ./recordings --recursive --motion-threshold 0.02 --audio-
 
 ### カットの代わりに早送りする
 
-`--removed-speed 8` を付けると、除外する部分を消さずに8倍速で残します(2〜64の整数)。無音の作業録画で、作業の流れを残したまま短くできます(#43)。
+`--removed-speed 8` を付けると、除外する部分を消さずに8倍速で残します(2〜64の整数)。録画の流れを残したまま短くできます(#43)。
 
 ```sh
 node dist/cli/index.js work.mkv --mode motion --motion-threshold 0.02 --audio-threshold 0.04 --margin-before 0.5s --margin-after 0.5s --removed-speed 8
 ```
 
-- 対応するのは無音の動画だけです。音声トラックがないもの、または全トラックが無音のもの(OBS で使っていないトラックなど)が対象です。無音のトラックは出力に入れず、その旨を表示します。少しでも音があれば、解析の前に拒否します。音声の速度変更は #43 の残作業です。音の有無は、全トラックの全サンプルで調べます。16ビットの最小の1段(約 -90dB)より小さい音だけを無音とみなします。
+- 早送りの部分は、音も高さを変えずに速くします。速くなったゲーム音やBGMが気になる動画では、`--removed-audio mute` で早送りの部分だけ無音にできます。残す部分の音は、どちらでも変わりません。
+- 全トラックが無音の場合(OBS で使っていないトラックなど)は、出力に音声トラックを入れず、その旨を表示します。音の有無は、全トラックの全サンプルで調べます。16ビットの最小の1段(約 -90dB)より小さい音だけを無音とみなします。
 - N フレームごとに1枚を表示し、フレームレートは変えません。N フレームより短い部分も、先頭の1枚は表示します。
 - 何も残らない場合は、拒否せずに動画全体を早送りします。
 - `--dry-run` でも使え、出力での時刻をレポートに出します。`--report edl` とは併用できません。

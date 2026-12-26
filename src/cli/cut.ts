@@ -3,7 +3,7 @@ import { dirname, resolve } from 'node:path';
 import { helpText } from '../core/version.js';
 import { discoverInputs, type InputJob } from '../input/discover.js';
 import { renderVideo } from '../render/render.js';
-import { describeAudioTracks, requireSilentAudio } from './audio-tracks.js';
+import { describeAudioTracks, inspectFastForwardAudio } from './audio-tracks.js';
 import {
   analyzeDryRun,
   parseAnalysisArguments,
@@ -26,7 +26,7 @@ export interface CutDependencies {
   readonly analyze?: typeof analyzeDryRun;
   readonly render?: typeof renderVideo;
   readonly describeTracks?: typeof describeAudioTracks;
-  readonly checkSilence?: typeof requireSilentAudio;
+  readonly inspectAudio?: typeof inspectFastForwardAudio;
 }
 
 const message = (error: unknown): string =>
@@ -71,14 +71,17 @@ async function cutOne(
     analyze = analyzeDryRun,
     render = renderVideo,
     describeTracks = describeAudioTracks,
-    checkSilence = requireSilentAudio,
+    inspectAudio = inspectFastForwardAudio,
   } = dependencies;
   const analysis = { ...request.analysis, file: job.input };
   const { removedSpeed } = analysis;
   const before = await lstat(job.input);
-  const inspectAudio = removedSpeed === undefined ? describeTracks : checkSilence;
-  for (const line of await inspectAudio(analysis, signal === undefined ? {} : { signal }))
-    io.stderr(`${line}\n`);
+  const abortable = signal === undefined ? {} : { signal };
+  const audio =
+    removedSpeed === undefined
+      ? { lines: await describeTracks(analysis, abortable), silent: false }
+      : await inspectAudio(analysis, abortable);
+  for (const line of audio.lines) io.stderr(`${line}\n`);
   const report = await analyze(analysis, version);
   signal?.throwIfAborted();
   io.stderr(`Mode: ${report.mode.requested} -> ${report.mode.used}\n`);
@@ -108,7 +111,9 @@ async function cutOne(
         ffmpeg: analysis.ffmpeg,
         ffprobe: analysis.ffprobe,
         ...(analysis.audioStream === undefined ? {} : { audioStream: analysis.audioStream }),
-        ...(removedSpeed === undefined ? {} : { removedSpeed, dropAudio: true }),
+        ...(removedSpeed === undefined
+          ? {}
+          : { removedSpeed, muteRemoved: analysis.muteRemoved ?? false, dropAudio: audio.silent }),
         ...(signal === undefined ? {} : { signal }),
       },
     );

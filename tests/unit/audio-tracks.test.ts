@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   describeAudioTracks,
   formatAudioTracks,
-  requireSilentAudio,
+  inspectFastForwardAudio,
 } from '../../src/cli/audio-tracks.js';
 
 const track = (index: number, title?: string) => ({
@@ -108,29 +108,40 @@ describe('audio track warning', () => {
   });
 });
 
-describe('silence check for fast-forward', () => {
-  const request = { file: 'a.mkv', audioThreshold: 2621, ffmpeg: 'ffmpeg', ffprobe: 'ffprobe' };
-  const check = (peaks: number[]) =>
-    requireSilentAudio(request, {
-      probe: () =>
-        Promise.resolve({ durationSeconds: 1, videos: [], audios: peaks.map((_, i) => track(i)) }),
-      measurePeaks: () => Promise.resolve(peaks),
-    });
+describe('audio before a fast-forward', () => {
+  const inspect = (peaks: number[] | Error, muteRemoved = false, count = 2) =>
+    inspectFastForwardAudio(
+      { file: 'a.mkv', audioThreshold: 2621, ffmpeg: 'ffmpeg', ffprobe: 'ffprobe', muteRemoved },
+      {
+        probe: () =>
+          Promise.resolve({
+            durationSeconds: 1,
+            videos: [],
+            audios: Array.from({ length: count }, (_, i) => track(i)),
+          }),
+        measure: () => Promise.resolve([level(0, 0, 0), level(1, 9000, 0.5)]),
+        measurePeaks: () =>
+          peaks instanceof Error ? Promise.reject(peaks) : Promise.resolve(peaks),
+      },
+    );
 
-  it('accepts sources without sound and says that silent tracks are left out', async () => {
-    expect(await check([])).toEqual([]);
-    expect(await check([-Infinity, -120])).toEqual([
-      expect.stringContaining('All audio tracks (2)'),
-    ]);
+  it('leaves silent tracks out and says so', async () => {
+    expect(await inspect([], false, 0)).toEqual({ lines: [], silent: true });
+    expect(await inspect([-Infinity, -120])).toEqual({
+      lines: [expect.stringContaining('All audio tracks (2)')],
+      silent: true,
+    });
   });
 
-  it('refuses any sound, even below the threshold, and passes on failures', async () => {
-    await expect(check([-Infinity, -90.308999])).rejects.toThrow('1 (peak -90.3 dB)');
-    await expect(
-      requireSilentAudio(request, {
-        probe: () => Promise.resolve({ durationSeconds: 1, videos: [], audios: [track(0)] }),
-        measurePeaks: () => Promise.reject(new Error('decode failed')),
-      }),
-    ).rejects.toThrow('decode failed');
+  it('keeps any sound, lists the tracks and tells what happens to it', async () => {
+    const sped = await inspect([-Infinity, -90.308999]);
+    expect(sped.silent).toBe(false);
+    expect(sped.lines[0]).toContain('[audio-tracks]');
+    expect(sped.lines.at(-1)).toContain('sped up');
+    expect((await inspect([-Infinity, -3], true)).lines.at(-1)).toContain('muted');
+  });
+
+  it('keeps the sound when it cannot be measured', async () => {
+    expect((await inspect(new Error('decode failed'))).silent).toBe(false);
   });
 });

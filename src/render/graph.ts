@@ -1,7 +1,7 @@
 import { buildAudioCutGraph } from '../adapters/ffmpeg-audio-filter.js';
 import type { Interval } from '../core/intervals.js';
 import type { Rational } from '../core/timebase.js';
-import { validateIntervals } from '../report/report.js';
+import { speedSegments, validateIntervals } from '../report/report.js';
 
 export interface RenderGraphOptions {
   readonly totalFrames: number;
@@ -11,11 +11,18 @@ export interface RenderGraphOptions {
     readonly sampleRate: number;
   };
   readonly fadeSeconds?: number;
+  /** Show every Nth frame of the parts that are not kept instead of cutting them. */
+  readonly removedSpeed?: number;
+  /** Silence those parts instead of speeding up their sound. */
+  readonly muteRemoved?: boolean;
   /** Label of the video input in the filter graph (default `[0:v:0]`). */
   readonly videoInput?: string;
 }
 
-/** Build separate normalized, trimmed segments and concatenate them on a zero-based timeline. */
+/**
+ * Build separate normalized, trimmed segments and concatenate them on a zero-based timeline: the
+ * kept intervals, and with `removedSpeed` also the parts between them, sped up.
+ */
 export function buildRenderGraph(
   intervals: readonly Interval[],
   timebase: Rational,
@@ -31,10 +38,15 @@ export function buildRenderGraph(
   )
     throw new Error('Invalid timebase');
   validateIntervals(intervals, options.totalFrames);
-  if (intervals.length === 0) throw new Error('No kept intervals; no video will be written');
-  const n = intervals.length;
+  const fastForward =
+    options.removedSpeed === undefined
+      ? undefined
+      : speedSegments(intervals, options.totalFrames, options.removedSpeed);
+  const segments = fastForward ?? intervals.map((source) => ({ source, frameStep: 1 }));
+  if (segments.length === 0) throw new Error('No kept intervals; no video will be written');
+  const n = segments.length;
   const parts = [
-    `${options.videoInput ?? '[0:v:0]'}setpts=PTS-STARTPTS,split=${String(n)}${intervals.map((_, i) => `[vi${String(i)}]`).join('')}`,
+    `${options.videoInput ?? '[0:v:0]'}setpts=PTS-STARTPTS,split=${String(n)}${segments.map((_, i) => `[vi${String(i)}]`).join('')}`,
   ];
   const { audio } = options;
   if (audio !== undefined) {
@@ -54,30 +66,36 @@ export function buildRenderGraph(
           ? `,atrim=start_sample=${String(-offset)}`
           : '';
     parts.push(
-      `[0:a:${String(audio.index)}]asetpts=PTS-STARTPTS${alignment},asetpts=PTS-STARTPTS,apad,asplit=${String(n)}${intervals.map((_, i) => `[ai${String(i)}]`).join('')}`,
+      `[0:a:${String(audio.index)}]asetpts=PTS-STARTPTS${alignment},asetpts=PTS-STARTPTS,apad,asplit=${String(n)}${segments.map((_, i) => `[ai${String(i)}]`).join('')}`,
     );
   }
   let outputStart = 0;
-  intervals.forEach(({ start, end }, i) => {
+  segments.forEach(({ source: { start, end }, frameStep }, i) => {
     const id = String(i);
+    const outputFrames = Math.ceil((end - start) / frameStep);
+    const select = frameStep === 1 ? '' : `,select='not(mod(n,${String(frameStep)}))'`;
     parts.push(
-      `[vi${id}]trim=start_frame=${String(start)}:end_frame=${String(end)},setpts=PTS-STARTPTS[v${id}]`,
+      `[vi${id}]trim=start_frame=${String(start)}:end_frame=${String(end)}${select},setpts=PTS-STARTPTS[v${id}]`,
     );
     if (audio !== undefined) {
-      const cut = buildAudioCutGraph([{ start, end }], timebase, {
-        input: `[ai${id}]`,
-        output: `[a${id}]`,
-        totalFrames: options.totalFrames,
-        sampleRate: audio.sampleRate,
-        outputStart,
-        ...(options.fadeSeconds === undefined ? {} : { fadeSeconds: options.fadeSeconds }),
-      });
+      const cut = buildAudioCutGraph(
+        [{ start, end, outputFrames, muted: frameStep !== 1 && options.muteRemoved === true }],
+        timebase,
+        {
+          input: `[ai${id}]`,
+          output: `[a${id}]`,
+          totalFrames: options.totalFrames,
+          sampleRate: audio.sampleRate,
+          outputStart,
+          ...(options.fadeSeconds === undefined ? {} : { fadeSeconds: options.fadeSeconds }),
+        },
+      );
       if (cut === undefined) throw new Error('Missing audio segment');
       parts.push(cut.graph);
     }
-    outputStart += end - start;
+    outputStart += outputFrames;
   });
-  const labels = (name: string) => intervals.map((_, i) => `[${name}${String(i)}]`).join('');
+  const labels = (name: string) => segments.map((_, i) => `[${name}${String(i)}]`).join('');
   // Join video and audio separately. A joint concat pads the shorter stream at every cut, so
   // rounded video timestamps (1 ms in MKV) would delay the audio a little more with each one.
   parts.push(
@@ -86,6 +104,7 @@ export function buildRenderGraph(
   if (audio !== undefined) parts.push(`${labels('a')}concat=n=${String(n)}:v=0:a=1[aout]`);
   return {
     graph: parts.join(';'),
-    keptFrames: outputStart,
+    outputFrames: outputStart,
+    ...(fastForward === undefined ? {} : { speedSegments: fastForward }),
   };
 }

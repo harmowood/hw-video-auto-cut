@@ -11,7 +11,7 @@ const intervals = [
 describe('render graph', () => {
   it('trims video on the source timeline and concatenates without audio', () => {
     const result = buildRenderGraph(intervals, tb, { totalFrames: 120 });
-    expect(result.keptFrames).toBe(60);
+    expect(result.outputFrames).toBe(60);
     expect(result.graph).toContain('trim=start_frame=90:end_frame=120,setpts=PTS-STARTPTS');
     expect(result.graph).toContain('concat=n=2:v=1:a=0,settb=1/30,setpts=N[vout]');
     expect(result.graph).not.toContain('aout');
@@ -44,6 +44,27 @@ describe('render graph', () => {
     expect(samples.reduce((sum, value) => sum + value, 0)).toBe(
       Math.round((8000 * 1001 * 8000) / 30000),
     );
+  });
+
+  it('speeds up the sound of fast-forwarded parts to their exact output length, or mutes it', () => {
+    const options = {
+      totalFrames: 130,
+      audio: { index: 0, offsetSeconds: 0, sampleRate: 48000 },
+      removedSpeed: 8,
+    };
+    const { graph, outputFrames } = buildRenderGraph(intervals, tb, options);
+    // 60 frames at 8x are 8 frames (tempo 7.5), the last 10 are 2 frames (tempo 5).
+    expect(outputFrames).toBe(70);
+    expect(graph).toContain("trim=start_frame=30:end_frame=90,select='not(mod(n,8))'");
+    expect(graph).toContain(
+      'atrim=end=2,atempo=2,atempo=2,atempo=1.875000000,apad,atrim=end_sample=12800,afade=t=in',
+    );
+    expect(graph).toContain('atempo=2,atempo=2,atempo=1.250000000,apad,atrim=end_sample=3200,');
+    expect(graph).toContain('[a0][a1][a2][a3]concat=n=4:v=0:a=1[aout]');
+    const muted = buildRenderGraph(intervals, tb, { ...options, muteRemoved: true }).graph;
+    expect(muted).not.toContain('atempo');
+    expect(muted).toContain('atrim=end_sample=12800,volume=0[a1]');
+    expect(muted.match(/volume=0/g)).toHaveLength(2);
   });
 
   it('trims audio that starts earlier than video', () => {
