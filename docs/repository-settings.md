@@ -31,7 +31,7 @@ Target: `refs/tags/v*`. Rules: restrict deletions, block force pushes (non-fast-
 | Private vulnerability reporting | enabled (`SECURITY.md` points to it) |
 | Secret scanning and push protection | enabled |
 | Dependabot security updates | enabled |
-| Default workflow permissions of GitHub Actions | **not verified** (the API path was not reachable from the session). Recommended: read-only, and "Allow GitHub Actions to create and approve pull requests" off. The CI workflow already declares `contents: read` |
+| Default workflow permissions of GitHub Actions | read-only, and "Allow GitHub Actions to create and approve pull requests" off (set by the owner and reported on 2026-12-27; the API path is not reachable from the session). The CI workflow already declares `contents: read` |
 
 ### Notes and open items
 
@@ -67,7 +67,7 @@ Target: `refs/tags/v*`. Rules: restrict deletions, block force pushes (non-fast-
 | Private vulnerability reporting | 有効(`SECURITY.md` が案内している) |
 | Secret scanning と push protection | 有効 |
 | Dependabot security updates | 有効 |
-| GitHub Actions の既定のワークフロー権限 | **未確認**(セッションから、その API のパスに接続できなかった)。推奨: 読み取り専用にし、「Allow GitHub Actions to create and approve pull requests」をオフにする。CI のワークフローは、すでに `contents: read` を宣言している |
+| GitHub Actions の既定のワークフロー権限 | 読み取り専用で、「Allow GitHub Actions to create and approve pull requests」はオフ(2026-12-27 に、オーナーが設定して報告。セッションからは、その API のパスに接続できない)。CI のワークフローは、すでに `contents: read` を宣言している |
 
 ### 注意と未了の事項
 
