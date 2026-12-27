@@ -51,6 +51,7 @@ Follows the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format and 
 
 #### Fixed
 
+- Cutting no longer fails on Windows when the output folder's path is longer than 260 characters (#6).
 - Motion analysis no longer shifts when the times in a file do not start at zero (for example, AAC audio in MKV that starts 21 ms before the video shifted it by a frame); cutting such a file failed with `Source length does not match the supplied frame count` (#7, #16).
 - Rendering joins video and audio separately, renumbers the joined frames and gives audio segments exact sample counts. Many cuts in files with rounded video timestamps (such as MKV with millisecond timestamps) could delay the audio and fail with `Output frame count validation failed`; NTSC frame rates could shift the audio by rounding (#7, #16).
 - `hwvac doctor` accepts the two-character filter flags listed by FFmpeg 9.1 instead of reporting every filter as missing.
@@ -110,6 +111,7 @@ Follows the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format and 
 
 #### Fixed
 
+- 出力先フォルダーのパスが260文字を超えると、Windows でカットが失敗する問題を修正(#6)。
 - ファイル内の時刻が0から始まらない動画で、動きの解析がずれる問題を修正(例: MKV の AAC 音声が映像より21ms先に始まると、1フレームずれた)。こうした動画のカットは `Source length does not match the supplied frame count` で失敗していた(#7、#16)。
 - 映像と音声を別々に連結し、連結後のフレーム番号の振り直しと、音声区間のサンプル数の調整を行うようにした。映像の時刻が丸められたファイル(時刻がミリ秒単位のMKVなど)でカットが多いと、音声が遅れたり `Output frame count validation failed` で失敗したりする問題と、NTSCのフレームレートで丸めにより音声がずれうる問題を修正(#7、#16)。
 - `hwvac doctor` が、FFmpeg 9.1 の2文字のフィルター記号を受け付けるようにした。全フィルターを不足と表示していた問題を修正。

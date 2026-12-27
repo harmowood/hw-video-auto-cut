@@ -1,5 +1,6 @@
+import { randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
-import { lstat, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, realpath, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { probeMedia, probeVideoTiming } from '../adapters/ffprobe.js';
 import { runCapture } from '../adapters/process.js';
@@ -141,7 +142,9 @@ export async function renderVideo(
         }),
   });
   options.signal?.throwIfAborted();
-  const temporaryDirectory = await mkdtemp(join(outputParent, '.hwvac-'));
+  // Not mkdtemp: on Windows it fails for paths longer than 260 characters.
+  const temporaryDirectory = join(outputParent, `.hwvac-${randomUUID().slice(0, 8)}`);
+  await mkdir(temporaryDirectory, { mode: 0o700 });
   const temporary = join(temporaryDirectory, 'output.mp4');
   const ffmpeg = options.ffmpeg ?? 'ffmpeg';
   try {
