@@ -1,6 +1,6 @@
-import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { copyFile, link, mkdir, mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { probeMedia, probeVideoFrameCount } from '../../src/adapters/ffprobe.js';
 import { runCutCli } from '../../src/cli/cut.js';
@@ -230,6 +230,49 @@ describe('cut command with real tools', () => {
     expect(result.err).toContain('[removed-audio] The fast-forwarded parts are muted.');
     const media = await probeMedia(join(file('mute-out'), 'two-tracks.cut.mp4'), FFPROBE);
     expect(media.audios).toHaveLength(1);
+  });
+
+  // Windows limits ordinary paths to 260 characters unless a program opts out of it.
+  it('finds, analyzes and cuts videos whose paths are longer than 260 characters', async () => {
+    const root = file('long');
+    const folder = join(
+      root,
+      ...Array<string>(6).fill('とても長い フォルダー名 '.repeat(4).trim()),
+    );
+    await mkdir(folder, { recursive: true });
+    const source = join(folder, '録画 1.mp4');
+    expect(source.length).toBeGreaterThan(300);
+    await copyFile(file('tone-bursts.mp4'), source);
+    await link(source, join(folder, '録画 2.mp4'));
+    const before = await readFile(source);
+    const mode = ['--mode', 'audio'];
+
+    // The second name is the same file, so only the first is cut.
+    const first = await cut([root, '--recursive', ...mode]);
+    expect(first.err).toContain('Written: 1, failed: 1');
+    const outputFolder = join(root, 'auto-cut', relative(root, folder));
+    const output = join(outputFolder, '録画 1.cut.mp4');
+    expect((await probeMedia(output, FFPROBE)).audios).toHaveLength(1);
+    expect(await readdir(outputFolder)).toEqual(['録画 1.cut.mp4']);
+
+    // The existing output is found again, and generated files are not taken as inputs.
+    const second = await cut([root, '--recursive', ...mode]);
+    expect(second.err).toContain('Written: 0, failed: 2');
+    expect(second.err).toContain('already exists');
+
+    const mirrored = file('long-out');
+    expect(
+      (await cut([source, ...mode, '--output-dir', join(mirrored, 'x'.repeat(240))])).status,
+    ).toBe(0);
+    const preview = join(folder, 'plan.html');
+    const status = await runDryRunCli(
+      [source, '--dry-run', ...mode, '--report', 'html', '--report-file', preview, ...analysis],
+      '0.0.0',
+      { stdout: () => undefined, stderr: () => undefined },
+    );
+    expect(status).toBe(0);
+    expect(await readFile(preview, 'utf8')).toContain('data:image/jpeg');
+    expect(await readFile(source)).toEqual(before);
   });
 
   it('refuses a variable-frame-rate source without leaving files', async () => {
